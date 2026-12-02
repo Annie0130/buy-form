@@ -1660,6 +1660,13 @@ function getOriginSummary(){
   }).filter(Boolean).join('、')||'—';
 }
 
+// 銀豹匯入用：文字要短（會印在 tag 上）
+// 「感光元件入塵/發霉（F18 有入塵)」有寫備註就只留備註「F18 有入塵」；收購扣款「(扣NT$…)」拿掉；「相機背帶（含扣環）」→「相機背帶」
+function sheetShortFn(t) {
+  return String(t || '').replace(/[（(]\s*扣\s*NT?\$?[\d,]+\s*[)）]/gi, '')
+    .replace(/[^、，,\n（(]+[（(]\s*([^()（）]+?)\s*[)）]/g, '$1').replace(/\s+(?=、|$)/g, '').trim();
+}
+function sheetShortAcc(t) { return String(t || '').replace(/\s*[（(]含扣環[)）]/g, ''); }
 async function writeToSheet(rec){
   // 從 rec（單筆器材資料）直接取欄位。試算表網址與密碼在 Netlify，不放在這頁。
   const name = rec['器材一']||'';
@@ -1677,9 +1684,9 @@ async function writeToSheet(rec){
   const warrantyDisplay = warranty && warranty.startsWith('在保') ? warranty : '';
   const shutterField = [
     warrantyDisplay ? warrantyDisplay : '',
-    acc ? acc : '',
+    acc ? sheetShortAcc(acc) : '',
     shutter ? shutter+'次' : '',
-    fnNote ? fnNote : '',
+    fnNote ? sheetShortFn(fnNote) : '',
   ].filter(Boolean).join(' | ');
 
   // 從器材名稱推算品牌和分類
