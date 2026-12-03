@@ -653,6 +653,7 @@ function buildAccHTML(n, type){
     {name:'遮光罩',key:'hood'},
     {name:'鏡頭前蓋',key:'frontcap'},
     {name:'鏡頭後蓋',key:'rearcap'},
+    {name:'鏡頭袋',key:'lensbag'},
   ];
   const accList=type==='lens'?lensAcc:type==='compact'?compactAcc:bodyAcc;
   let html=`<div class="acc-section">
@@ -1208,8 +1209,8 @@ function updateMissingAcc(n){
   const block=document.getElementById(`eq-block-${n}`);
   if(!block)return;
   const type=block.dataset.type||'body';
-  const allKeys=type==='lens'?['hood','frontcap','rearcap']:type==='compact'?['battery','strap','charger','cable','other']:['battery','strap','charger','cable','hotshoe','eyecup','flash','other'];
-  const allNames=type==='lens'?['遮光罩','鏡頭前蓋','鏡頭後蓋']:type==='compact'?['原廠電池','相機背帶（含扣環）','充電器','充電線','其他']:['原廠電池','相機背帶（含扣環）','充電器','充電線','熱靴/防風罩','相機眼罩','閃光燈','其他'];
+  const allKeys=type==='lens'?['hood','frontcap','rearcap','lensbag']:type==='compact'?['battery','strap','charger','cable','other']:['battery','strap','charger','cable','hotshoe','eyecup','flash','other'];
+  const allNames=type==='lens'?['遮光罩','鏡頭前蓋','鏡頭後蓋','鏡頭袋']:type==='compact'?['原廠電池','相機背帶（含扣環）','充電器','充電線','其他']:['原廠電池','相機背帶（含扣環）','充電器','充電線','熱靴/防風罩','相機眼罩','閃光燈','其他'];
   const missing=[];
   allKeys.forEach((key,i)=>{
     const el=document.getElementById(`acc-${n}-${key}`);
@@ -1224,8 +1225,8 @@ function getEqAccList(n){
   const block=document.getElementById(`eq-block-${n}`);
   if(!block)return{have:[],missing:[]};
   const type=block.dataset.type||'body';
-  const allKeys=type==='lens'?['hood','frontcap','rearcap']:type==='compact'?['battery','strap','charger','cable','other']:['battery','strap','charger','cable','hotshoe','eyecup','flash','other'];
-  const allNames=type==='lens'?['遮光罩','鏡頭前蓋','鏡頭後蓋']:type==='compact'?['原廠電池','相機背帶（含扣環）','充電器','充電線','其他']:['原廠電池','相機背帶（含扣環）','充電器','充電線','熱靴/防風罩','相機眼罩','閃光燈','其他'];
+  const allKeys=type==='lens'?['hood','frontcap','rearcap','lensbag']:type==='compact'?['battery','strap','charger','cable','other']:['battery','strap','charger','cable','hotshoe','eyecup','flash','other'];
+  const allNames=type==='lens'?['遮光罩','鏡頭前蓋','鏡頭後蓋','鏡頭袋']:type==='compact'?['原廠電池','相機背帶（含扣環）','充電器','充電線','其他']:['原廠電池','相機背帶（含扣環）','充電器','充電線','熱靴/防風罩','相機眼罩','閃光燈','其他'];
   const have=[],missing=[];
   allKeys.forEach((key,i)=>{
     const el=document.getElementById(`acc-${n}-${key}`);
