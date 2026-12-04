@@ -1663,6 +1663,18 @@ function getOriginSummary(){
 
 // 銀豹匯入用：文字要短（會印在 tag 上）
 // 「感光元件入塵/發霉（F18 有入塵)」有寫備註就只留備註「F18 有入塵」；收購扣款「(扣NT$…)」拿掉；「相機背帶（含扣環）」→「相機背帶」
+// 快門數印在標籤上：只有數字客人看不懂 → 一律寫成「快門數：3200次」（多台就「快門數：3200次／1500次」）
+function sheetShutter(v) {
+  const s = String(v || '').trim(); if (!s) return '';
+  let nums = [...s.matchAll(/(\d[\d,]*)\s*次/g)].map(m => m[1]);
+  if (!nums.length && /^[\d,\s]+$/.test(s)) nums = [s.replace(/\s/g, '')];
+  return nums.length ? '快門數：' + nums.map(n => n + '次').join('／') : s;
+}
+// 有入塵的：標籤上補「不影響成像」（已經寫了就不重複）
+function sheetDustNote(t) {
+  t = String(t || ''); if (!/入塵/.test(t) || /不影響成像/.test(t)) return t;
+  return t.split(/(\n|、|，|,|\s\|\s)/).map(seg => /入塵/.test(seg) ? seg.replace(/\s+$/, '') + '，不影響成像' : seg).join('');
+}
 function sheetShortFn(t) {
   return String(t || '').replace(/[（(]\s*扣\s*NT?\$?[\d,]+\s*[)）]/gi, '')
     .replace(/[^、，,\n（(]+[（(]\s*([^()（）]+?)\s*[)）]/g, '$1').replace(/\s+(?=、|$)/g, '').trim();
@@ -1686,8 +1698,8 @@ async function writeToSheet(rec){
   const shutterField = [
     warrantyDisplay ? warrantyDisplay : '',
     acc ? sheetShortAcc(acc) : '',
-    shutter ? shutter+'次' : '',
-    fnNote ? sheetShortFn(fnNote) : '',
+    shutter ? sheetShutter(/次/.test(shutter) ? shutter : shutter+'次') : '',
+    fnNote ? sheetDustNote(sheetShortFn(fnNote)) : '',
   ].filter(Boolean).join(' | ');
 
   // 從器材名稱推算品牌和分類
