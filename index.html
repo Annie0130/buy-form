@@ -1751,6 +1751,12 @@ function sheetShortFn(t) {
     .replace(/[^、，,\n（(]+[（(]\s*([^()（）]+?)\s*[)）]/g, '$1').replace(/\s+(?=、|$)/g, '').trim();
 }
 // 標籤空間小：前後蓋、機身蓋、眼罩、熱靴蓋、防風罩這些小配件不印；「原廠電池」→「原電」、「原廠充電器」→「原充」；「（含扣環）」拿掉
+// 鏡頭沒附遮光罩：配件後面加「無遮光罩」（其他配件缺了不寫，標籤才不會太長）
+function sheetLensAcc(acc, isLens) {
+  const a = sheetShortAcc(acc);
+  if (!isLens || /遮光罩/.test(String(acc || ''))) return a;
+  return a ? a + '、無遮光罩' : '無遮光罩';
+}
 function sheetShortAcc(t) {
   const SKIP = /^(鏡頭)?(前蓋|後蓋)$|機身蓋|眼罩|熱靴|防風罩|扣環/;
   return String(t || '').replace(/\s*[（(]含扣環[)）]/g, '').split(/[、，,\n]+/).map(x => x.trim()).filter(x => x && !SKIP.test(x))
@@ -1769,11 +1775,13 @@ async function writeToSheet(rec){
   const boxDoc = rec['盒單']||'';
   const fnNote = (rec['功能備註']||'').split('\n').map(sheetNoDup).filter(l=>!l.startsWith('[機身]')&&!l.startsWith('[鏡頭]')).map(l=>l.replace(/^[^：]+：異常：/,'').replace(/^[^：]+：/,'').trim()).filter(Boolean).join('\n');
 
+  const eqType = rec['_eqType']||'';
+  const isLens = eqType ? eqType==='lens' : /mm|f\/|\bf\d|鏡頭|lens|zoom|prime|macro/i.test(name);
   // 保固：只帶在保日期
   const warrantyDisplay = warranty && warranty.startsWith('在保') ? warranty : '';
   const shutterField = [
     sheetWarranty(warranty, (rec['快門數']||'')+'\n'+(rec['功能備註']||'')),
-    acc ? sheetShortAcc(acc) : '',
+    sheetLensAcc(acc, isLens),
     shutter ? sheetShutter(/次/.test(shutter) ? shutter : shutter+'次') : '',
     fnNote ? sheetDustNote(sheetShortFn(fnNote)) : '',
   ].filter(Boolean).join('｜');
@@ -1782,8 +1790,6 @@ async function writeToSheet(rec){
   const BRANDS=['Canon','Fujifilm','Leica','Nikon','Olympus','Panasonic','Pentax','Ricoh','Sony','Sigma','Hasselblad'];
   const detectedBrand = BRANDS.find(b=>name.toLowerCase().includes(b.toLowerCase()))||'';
   // 分類：優先用 _eqType 欄位（lens/body/compact），否則從名稱判斷
-  const eqType = rec['_eqType']||'';
-  const isLens = eqType==='lens' || /mm|f\/|\bf\d|鏡頭|lens|zoom|prime|macro/i.test(name);
   const typeLabel = isLens ? '鏡頭' : '相機';
   const category = detectedBrand ? detectedBrand+' '+typeLabel : typeLabel;
 
