@@ -640,6 +640,7 @@ function buildAccHTML(n, type){
   const bodyAcc=[
     {name:'原廠電池',key:'battery'},
     {name:'相機背帶（含扣環）',key:'strap'},
+    {name:'相機手繩',key:'wrist'},
     {name:'充電器',key:'charger'},{name:'充電線',key:'cable'},
     {name:'熱靴/防風罩',key:'hotshoe'},
     {name:'相機眼罩',key:'eyecup'},
@@ -649,6 +650,7 @@ function buildAccHTML(n, type){
   const compactAcc=[
     {name:'原廠電池',key:'battery'},
     {name:'相機背帶（含扣環）',key:'strap'},
+    {name:'相機手繩',key:'wrist'},
     {name:'充電器',key:'charger'},
     {name:'充電線',key:'cable'},
     {name:'其他',key:'other'},
@@ -1200,11 +1202,26 @@ function getFnReport(){
   return reports.join('\n');
 }
 
+const ACC_PAIR={strap:'wrist',wrist:'strap'};
+// 背帶/手繩算同一格：另一個有選就不算缺；兩個都沒選只列一次「相機背帶或手繩」
+function accPairSkip(n,key){
+  const pk=ACC_PAIR[key]; if(!pk) return false;
+  const p=document.getElementById(`acc-${n}-${pk}`); if(!p) return false;
+  const ps=parseInt(p.dataset.state||'0'), me=parseInt(document.getElementById(`acc-${n}-${key}`)?.dataset.state||'0');
+  if(me!==0) return false;
+  return ps!==0 || key==='wrist';
+}
 function cycleEqAcc(el,n,key){
   const state = parseInt(el.dataset.state||'0');
   const next = (state+1)%3;
   el.dataset.state = next;
   el.classList.remove('sel','acc-na');
+  // 相機背帶 / 相機手繩 擇一：一個有選，另一個就清掉
+  const partnerKey = ACC_PAIR[key];
+  if(next!==0 && partnerKey){
+    const p = document.getElementById(`acc-${n}-${partnerKey}`);
+    if(p){ p.dataset.state='0'; p.classList.remove('sel','acc-na'); }
+  }
   const box = el.querySelector('.acc-eq-box');
   if(next===1){ el.classList.add('sel'); }
   else if(next===2){ el.classList.add('acc-na'); }
@@ -1221,13 +1238,13 @@ function updateMissingAcc(n){
   const block=document.getElementById(`eq-block-${n}`);
   if(!block)return;
   const type=block.dataset.type||'body';
-  const allKeys=type==='lens'?['hood','frontcap','rearcap','lensbag']:type==='compact'?['battery','strap','charger','cable','other']:['battery','strap','charger','cable','hotshoe','eyecup','flash','other'];
-  const allNames=type==='lens'?['遮光罩','鏡頭前蓋','鏡頭後蓋','鏡頭袋']:type==='compact'?['原廠電池','相機背帶（含扣環）','充電器','充電線','其他']:['原廠電池','相機背帶（含扣環）','充電器','充電線','熱靴/防風罩','相機眼罩','閃光燈','其他'];
+  const allKeys=type==='lens'?['hood','frontcap','rearcap','lensbag']:type==='compact'?['battery','strap','wrist','charger','cable','other']:['battery','strap','wrist','charger','cable','hotshoe','eyecup','flash','other'];
+  const allNames=type==='lens'?['遮光罩','鏡頭前蓋','鏡頭後蓋','鏡頭袋']:type==='compact'?['原廠電池','相機背帶（含扣環）','相機手繩','充電器','充電線','其他']:['原廠電池','相機背帶（含扣環）','相機手繩','充電器','充電線','熱靴/防風罩','相機眼罩','閃光燈','其他'];
   const missing=[];
   allKeys.forEach((key,i)=>{
     const el=document.getElementById(`acc-${n}-${key}`);
     const state=parseInt(el?.dataset.state||'0');
-    if(el&&state===0)missing.push(allNames[i]); // 0=未選才算缺少
+    if(el&&state===0&&!accPairSkip(n,key))missing.push(key==='strap'&&ACC_PAIR.strap&&document.getElementById(`acc-${n}-wrist`)?'相機背帶或手繩':allNames[i]); // 0=未選才算缺少
   });
   const missingEl=document.getElementById(`acc-missing-${n}`);
   if(missingEl){missingEl.textContent=missing.length?`缺少：${missing.join('、')}`:'配件齊全';}
@@ -1237,13 +1254,15 @@ function getEqAccList(n){
   const block=document.getElementById(`eq-block-${n}`);
   if(!block)return{have:[],missing:[]};
   const type=block.dataset.type||'body';
-  const allKeys=type==='lens'?['hood','frontcap','rearcap','lensbag']:type==='compact'?['battery','strap','charger','cable','other']:['battery','strap','charger','cable','hotshoe','eyecup','flash','other'];
-  const allNames=type==='lens'?['遮光罩','鏡頭前蓋','鏡頭後蓋','鏡頭袋']:type==='compact'?['原廠電池','相機背帶（含扣環）','充電器','充電線','其他']:['原廠電池','相機背帶（含扣環）','充電器','充電線','熱靴/防風罩','相機眼罩','閃光燈','其他'];
+  const allKeys=type==='lens'?['hood','frontcap','rearcap','lensbag']:type==='compact'?['battery','strap','wrist','charger','cable','other']:['battery','strap','wrist','charger','cable','hotshoe','eyecup','flash','other'];
+  const allNames=type==='lens'?['遮光罩','鏡頭前蓋','鏡頭後蓋','鏡頭袋']:type==='compact'?['原廠電池','相機背帶（含扣環）','相機手繩','充電器','充電線','其他']:['原廠電池','相機背帶（含扣環）','相機手繩','充電器','充電線','熱靴/防風罩','相機眼罩','閃光燈','其他'];
   const have=[],missing=[];
   allKeys.forEach((key,i)=>{
     const el=document.getElementById(`acc-${n}-${key}`);
     if(el){
       const state=parseInt(el.dataset.state||'0');
+      if(accPairSkip(n,key)) return;
+      if(state===0&&key==='strap'&&document.getElementById(`acc-${n}-wrist`)){ missing.push('相機背帶或手繩'); return; }
       if(state===1) have.push(allNames[i]);               // 有帶來
       else if(state===2) missing.push(allNames[i]+'（無此配件）'); // 本來就沒有
       else missing.push(allNames[i]);                      // 未選 = 沒帶來
@@ -1721,6 +1740,11 @@ function sheetDustNote(t) {
   }
   return out.join('、');
 }
+// 功能備註裡如果有人另外打了「保固：… / 配件：… / 快門：…」，標籤前面已經有了，不要重複
+function sheetNoDup(l) {
+  return String(l || '').split(/\s*[\/／]\s*(?=[^\/／：:]{1,6}[：:])/)
+    .filter(x => !/^\s*(保固|配件|快門數?|盒單|公\/?水)\s*[：:]/.test(x)).join(' / ').trim();
+}
 function sheetShortFn(t) {
   return String(t || '').replace(/[（(]\s*扣\s*NT?\$?[\d,]+\s*[)）]/gi, '')
     .replace(/[^、，,\n（(]+[（(]\s*([^()（）]+?)\s*[)）]/g, '$1').replace(/\s+(?=、|$)/g, '').trim();
@@ -1742,7 +1766,7 @@ async function writeToSheet(rec){
   const acc = rec['配件清單']||'';
   const price = rec['收購總金額']||0;
   const boxDoc = rec['盒單']||'';
-  const fnNote = (rec['功能備註']||'').split('\n').filter(l=>!l.startsWith('[機身]')&&!l.startsWith('[鏡頭]')).map(l=>l.replace(/^[^：]+：異常：/,'').replace(/^[^：]+：/,'').trim()).filter(Boolean).join('\n');
+  const fnNote = (rec['功能備註']||'').split('\n').map(sheetNoDup).filter(l=>!l.startsWith('[機身]')&&!l.startsWith('[鏡頭]')).map(l=>l.replace(/^[^：]+：異常：/,'').replace(/^[^：]+：/,'').trim()).filter(Boolean).join('\n');
 
   // 保固：只帶在保日期
   const warrantyDisplay = warranty && warranty.startsWith('在保') ? warranty : '';
