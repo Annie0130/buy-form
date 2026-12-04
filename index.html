@@ -196,6 +196,9 @@ body{background:var(--gray-50);font-family:-apple-system,'PingFang TC','Noto San
 .decision-btn{flex:1;padding:11px 8px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:13px;font-weight:500;color:var(--gray-600);cursor:pointer;text-align:center;background:var(--white);transition:all 0.15s;line-height:1.4;}
 .decision-btn.sell{border-color:var(--green-mid);background:var(--green-light);color:var(--green);font-weight:700;}
 .decision-btn.hold{border-color:#c9a84c;background:#f5edd8;color:#8a6820;font-weight:700;}
+.decision-btn.reject{border-color:#8a96a5;background:#eef0f3;color:#3d4450;font-weight:700;}
+.reject-reason{display:none;margin-top:8px}.reject-reason.show{display:block}
+.reject-reason input{width:100%;padding:8px 10px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;box-sizing:border-box}
 .hold-expire{font-size:11px;color:#8a6820;text-align:center;margin-top:6px;display:none;}
 .hold-expire.show{display:block;}
 .decision-summary{background:var(--gray-50);border:1px solid var(--gray-200);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;}
@@ -1125,9 +1128,11 @@ function validatePage(n){
       const n2=block.dataset.n;
       const isSell=document.getElementById(`dec-sell-${n2}`)?.classList.contains('sell');
       const isHold=document.getElementById(`dec-hold-${n2}`)?.classList.contains('hold');
-      if(!isSell&&!isHold)allDecided=false;
+      const isReject=document.getElementById(`dec-reject-${n2}`)?.classList.contains('reject');
+      if(!isSell&&!isHold&&!isReject)allDecided=false;
     });
-    if(blocks.length>0&&!allDecided){alert('請為每台器材選擇「確認出售」或「保留報價」');return false;}
+    if(blocks.length>0&&!allDecided){alert('請為每台器材選擇「確認出售」、「保留報價」或「不收購」');return false;}
+    if(blocks.length>0&&!getDecisionData().sell.length&&!getDecisionData().hold.length){alert('全部都是「不收購」，這次不用填收購同意書');return false;}
     if(!document.getElementById('tx-amount').value.trim()){alert('請填寫最終收購總金額');return false;}
     if(!paymentVal){alert('請選擇付款方式');return false;}
   }
@@ -1326,8 +1331,12 @@ function generateDecision(){
           <div class="decision-btn" onclick="setDecision(this,'hold','${n}')" id="dec-hold-${n}">
             📌 保留報價
           </div>
+          <div class="decision-btn" onclick="setDecision(this,'reject','${n}')" id="dec-reject-${n}">
+            ✕ 不收購
+          </div>
         </div>
         <div class="hold-expire" id="hold-expire-${n}">報價保留至 ${expStr}</div>
+        <div class="reject-reason" id="reject-reason-${n}"><input id="reject-note-${n}" placeholder="不收購原因（選填，例：發霉嚴重、型號不收）" oninput="updateDecisionSummary()"></div>
       </div>
     `;
     container.appendChild(div);
@@ -1338,9 +1347,13 @@ function generateDecision(){
 function setDecision(el,type,n){
   document.getElementById(`dec-sell-${n}`).classList.remove('sell');
   document.getElementById(`dec-hold-${n}`).classList.remove('hold');
+  document.getElementById(`dec-reject-${n}`)?.classList.remove('reject');
   el.classList.add(type);
   const expire=document.getElementById(`hold-expire-${n}`);
   if(expire)expire.classList.toggle('show',type==='hold');
+  document.getElementById(`reject-reason-${n}`)?.classList.toggle('show',type==='reject');
+  const chk=document.querySelector(`.summary-check[data-n="${n}"]`);   // 器材明細：不收購的不算進金額
+  if(chk){chk.classList.toggle('on',type!=='reject');calcTotal();}
   updateDecisionSummary();
 }
 
@@ -1348,7 +1361,7 @@ function updateDecisionSummary(){
   const blocks=document.querySelectorAll('.decision-block');
   const summaryEl=document.getElementById('decision-summary');
   const rowsEl=document.getElementById('decision-summary-rows');
-  let sellTotal=0,sellItems=[],holdItems=[];
+  let sellTotal=0,sellItems=[],holdItems=[],rejectItems=[];
   blocks.forEach(block=>{
     const n=block.dataset.n;
     const name=block.dataset.name;
@@ -1357,8 +1370,9 @@ function updateDecisionSummary(){
     const isHold=document.getElementById(`dec-hold-${n}`)?.classList.contains('hold');
     if(isSell){sellTotal+=sub;sellItems.push({name,sub});}
     else if(isHold){holdItems.push({name,sub});}
+    else if(document.getElementById(`dec-reject-${n}`)?.classList.contains('reject')){rejectItems.push({name,why:(document.getElementById(`reject-note-${n}`)?.value||'').trim()});}
   });
-  if(!sellItems.length&&!holdItems.length){summaryEl.style.display='none';return;}
+  if(!sellItems.length&&!holdItems.length&&!rejectItems.length){summaryEl.style.display='none';return;}
   summaryEl.style.display='block';
   let html='';
   if(sellItems.length){
@@ -1373,6 +1387,12 @@ function updateDecisionSummary(){
       html+=`<div class="decision-summary-row"><span>${name}</span><span style="color:#8a6820">NT$ ${sub.toLocaleString()}</span></div>`;
     });
   }
+  if(rejectItems.length){
+    html+=`<div style="font-size:11px;font-weight:700;color:#3d4450;margin:8px 0 4px;letter-spacing:0.04em">不收購（退還客人）</div>`;
+    rejectItems.forEach(({name,why})=>{
+      html+=`<div class="decision-summary-row"><span>${name}</span><span style="color:#6b7280">${why||'—'}</span></div>`;
+    });
+  }
   if(sellItems.length){
     html+=`<div class="decision-summary-row"><span>本次收購總金額</span><span style="color:var(--green)">NT$ ${sellTotal.toLocaleString()}</span></div>`;
     // 只有空白時才自動帶入，不覆蓋已填寫的金額
@@ -1384,7 +1404,7 @@ function updateDecisionSummary(){
 
 function getDecisionData(){
   const blocks=document.querySelectorAll('.decision-block');
-  const sell=[],hold=[];
+  const sell=[],hold=[],reject=[];
   blocks.forEach(block=>{
     const n=block.dataset.n;
     const name=block.dataset.name;
@@ -1397,8 +1417,9 @@ function getDecisionData(){
       const expDate=new Date();expDate.setDate(expDate.getDate()+14);
       hold.push({name,sub,origin,warranty,accDeduct,exp:`${expDate.getFullYear()}/${expDate.getMonth()+1}/${expDate.getDate()}`});
     }
+    else if(document.getElementById(`dec-reject-${n}`)?.classList.contains('reject')) reject.push({n,name,why:(document.getElementById(`reject-note-${n}`)?.value||'').trim()});
   });
-  return {sell,hold};
+  return {sell,hold,reject};
 }
 
 
@@ -1621,6 +1642,10 @@ function getAccNoteSummary(){
   }).filter(Boolean).join('\n')||'—';
 }
 
+function getRejectSummary(){
+  const dec=getDecisionData();
+  return dec.reject.map(x=>x.name+(x.why?'（'+x.why+'）':'')).join('\n');
+}
 function getHoldSummary(){
   const dec=getDecisionData();
   if(!dec.hold.length)return'無';
@@ -1766,6 +1791,7 @@ async function sendEmail(fields, toEmail){
     const n = block.id.replace('eq-block-', '');
     const eqName = document.getElementById('eq' + n + '-name')?.value || '';
     if (!eqName) return;
+    if (document.getElementById('dec-reject-' + n)?.classList.contains('reject')) return;   // 不收購的不寄檢測報告
     const accData = getEqAccList(n);
     const accHave = accData.have.join('、') || '—';
     const abnormal = [];
@@ -1832,6 +1858,7 @@ async function submitForm(){
     '序號':getSerialSummary(),
     '缺失配件':getMissingAccSummary(),
     '保留報價':getHoldSummary(),
+    '不收購項目':getRejectSummary(),
   };
   // 每台器材各自送一筆到 Airtable
   const blocks = document.querySelectorAll('.eq-block');
@@ -1843,6 +1870,7 @@ async function submitForm(){
     const n = block.id.replace('eq-block-','');
     const name = document.getElementById(`eq${n}-name`)?.value.trim()||'';
     if(!name) return;
+    if(dec.reject.some(x=>String(x.n)===String(n))) return;   // 不收購的不建收購紀錄（只記在「不收購項目」）
     
     // 找這台的決策資料（出售/保留），若沒有就用粗估金額
     const decItem = [...dec.sell,...dec.hold].find(x=>x.name===name);
@@ -2000,6 +2028,14 @@ function generateQR(){
         </div>`;
       });
     }
+    if(dec.reject.length){
+      html += '<div style="margin-top:10px;font-size:11px;font-weight:700;color:#3d4450;letter-spacing:0.06em;margin-bottom:6px">✕ 不收購（已退還客人）</div>';
+      dec.reject.forEach(x=>{
+        html += `<div style="display:flex;justify-content:space-between;font-size:13px;color:#4b5563;padding:4px 0">
+          <span>${x.name}</span><span>${x.why||''}</span>
+        </div>`;
+      });
+    }
     const rc = getReviewCredit();
     if(rc){
       html += `<div style="margin-top:12px;padding:10px 12px;background:#fffbea;border:1px dashed #c9a227;border-radius:10px;font-size:13px;color:#7a5c00">
@@ -2039,6 +2075,7 @@ function generateListingText(){
 
   blocks.forEach((block,bi)=>{
     const n = block.id.replace('eq-block-','');
+    if (document.getElementById('dec-reject-' + n)?.classList.contains('reject')) return;   // 不收購的不用上架文案
     const name = document.getElementById('eq'+n+'-name')?.value.trim()||'';
     if(!name) return;
 
