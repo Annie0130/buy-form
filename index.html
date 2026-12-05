@@ -1744,7 +1744,7 @@ function sheetDustNote(t) {
 // 功能備註裡如果有人另外打了「保固：… / 配件：… / 快門：…」，標籤前面已經有了，不要重複
 function sheetNoDup(l) {
   return String(l || '').split(/\s*[\/／]\s*(?=[^\/／：:]{1,6}[：:])/)
-    .filter(x => !/^\s*(保固|配件|快門數?|盒單|公\/?水)\s*[：:]/.test(x)).join(' / ').trim();
+    .filter(x => !/^\s*(保固|配件|快門數?|盒單|公\/?水|備註)\s*[：:]/.test(x)).join(' / ').trim();
 }
 function sheetShortFn(t) {
   return String(t || '').replace(/[（(]\s*扣\s*NT?\$?[\d,]+\s*[)）]/gi, '')
@@ -1781,7 +1781,7 @@ async function writeToSheet(rec){
   const warrantyDisplay = warranty && warranty.startsWith('在保') ? warranty : '';
   const shutterField = [
     sheetWarranty(warranty, (rec['快門數']||'')+'\n'+(rec['功能備註']||'')),
-    sheetLensAcc(acc, isLens),
+    sheetLensAcc(acc, isLens && !/遮光罩/.test(rec['功能備註']||'')),   // 功能備註自己寫了無遮光罩就不再加
     shutter ? sheetShutter(/次/.test(shutter) ? shutter : shutter+'次') : '',
     fnNote ? sheetDustNote(sheetShortFn(fnNote)) : '',
   ].filter(Boolean).join('｜');
