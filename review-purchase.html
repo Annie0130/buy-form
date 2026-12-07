@@ -94,62 +94,35 @@ body{background:var(--gray-50);font-family:-apple-system,'PingFang TC','Noto San
   <div class="sec" style="margin-top:4px">
     <div class="sec-label">選購方式</div>
     <div class="opt-row" id="g-channel">
-      <div class="opt-btn" onclick="setSingle(this,'channel','門市親自選購')">🏪 門市選購</div>
-      <div class="opt-btn" onclick="setSingle(this,'channel','先線上詢問再到店')">💬 線上詢問</div>
-      <div class="opt-btn" onclick="setSingle(this,'channel','透過社群認識到店')">📣 社群認識</div>
-    </div>
-  </div>
-
-  <div class="sec">
-    <div class="sec-label">花費時間</div>
-    <div class="opt-row" id="g-time">
-      <div class="opt-btn" onclick="setSingle(this,'time','不到15分鐘')">⚡ 不到15分</div>
-      <div class="opt-btn" onclick="setSingle(this,'time','約20至30分鐘')">🕐 20〜30分</div>
-      <div class="opt-btn" onclick="setSingle(this,'time','約一個小時')">🕑 約一小時</div>
-      <div class="opt-btn" onclick="setSingle(this,'time','超過一小時')">🕒 超過一小時</div>
+      <div class="opt-btn" onclick="setSingle(this,'門市親自選購')">🏪 門市選購</div>
+      <div class="opt-btn" onclick="setSingle(this,'先線上詢問再到店')">💬 線上詢問</div>
+      <div class="opt-btn" onclick="setSingle(this,'透過社群認識到店')">📣 社群認識</div>
     </div>
   </div>
 
   <div class="sec">
     <div class="sec-label">商品說明</div>
-    <div class="chip-grid">
-      <div class="chip" onclick="toggleChip(this,'appraisal','商品狀況說明清楚')">商品狀況說明清楚</div>
-      <div class="chip" onclick="toggleChip(this,'appraisal','實機可以試拍')">實機可以試拍</div>
-      <div class="chip" onclick="toggleChip(this,'appraisal','保固說明清楚')">保固說明清楚</div>
-      <div class="chip" onclick="toggleChip(this,'appraisal','選機建議很專業')">選機建議很專業</div>
-      <div class="chip" onclick="toggleChip(this,'appraisal','配件內容說明清楚')">配件內容說明清楚</div>
-    </div>
+    <div class="chip-grid" id="chips-appraisal"></div>
   </div>
 
   <div class="sec">
     <div class="sec-label">服務與人員</div>
-    <div class="chip-grid">
-      <div class="chip" onclick="toggleChip(this,'service','態度親切有耐心')">態度親切有耐心</div>
-      <div class="chip" onclick="toggleChip(this,'service','問什麼都有回答')">問什麼都有回答</div>
-      <div class="chip" onclick="toggleChip(this,'service','完全沒有壓迫感')">完全沒有壓迫感</div>
-      <div class="chip" onclick="toggleChip(this,'service','解說讓人放心')">解說讓人放心</div>
-      <div class="chip" onclick="toggleChip(this,'service','很有誠信')">很有誠信</div>
-    </div>
+    <div class="chip-grid" id="chips-service"></div>
   </div>
 
   <div class="sec">
     <div class="sec-label">價格</div>
-    <div class="chip-grid">
-      <div class="chip" onclick="toggleChip(this,'price','價格透明')">價格透明</div>
-      <div class="chip" onclick="toggleChip(this,'price','價格合理')">價格合理</div>
-      <div class="chip" onclick="toggleChip(this,'price','CP值高')">CP值高</div>
-      <div class="chip" onclick="toggleChip(this,'price','比預期划算')">比預期划算</div>
-    </div>
+    <div class="chip-grid" id="chips-price"></div>
   </div>
 
   <div class="sec">
     <div class="sec-label">整體感受</div>
-    <div class="chip-grid">
-      <div class="chip" onclick="toggleChip(this,'overall','會再來')">會再來</div>
-      <div class="chip" onclick="toggleChip(this,'overall','已經推薦給朋友')">已經推薦給朋友</div>
-      <div class="chip" onclick="toggleChip(this,'overall','是目前遇過最好的')">是目前遇過最好的</div>
-      <div class="chip" onclick="toggleChip(this,'overall','讓人很安心')">讓人很安心</div>
-    </div>
+    <div class="chip-grid" id="chips-overall"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-label">交通與地點</div>
+    <div class="chip-grid" id="chips-place"></div>
   </div>
 
   <div class="sec">
@@ -216,24 +189,510 @@ body{background:var(--gray-50);font-family:-apple-system,'PingFang TC','Noto San
 
 <script>
 const GOOGLE_URL='https://g.page/r/CfH-b2fN5waSEAE/review';
-const STORE='林相攝影';
 
-let starVal=5,rewriteIdx=0,toneMode='casual',lenMode='short';
-let channelVal='',timeVal='';
+let toneMode='casual',lenMode='short',channelVal='';
+let rewriteIdx=0;
 
-// ===== 器材帶入（?eq=這次買的器材A|器材B，最多三項）=====
 function parseEq(){
   let raw=new URLSearchParams(location.search).get('eq')||'';
-  // 連結若被再編碼一次（%2520、%257C），URLSearchParams 只解一層，剩下的 %XX 再解一次
   if(/%[0-9A-Fa-f]{2}/.test(raw)){ try{ raw=decodeURIComponent(raw); }catch(e){} }
   return raw.split('|').map(x=>x.trim()).filter(Boolean).slice(0,3);
 }
 const urlEq=parseEq();
 const eqSel=[...urlEq];
-// 每位客人一個隨機種子：不同客人拿到不同句型與用詞，同一位客人點選時文字不會亂跳
-const SEED=Math.floor(Math.random()*1000);
-const pick=(arr,salt=0)=>arr[(Math.floor(SEED/7)+rewriteIdx*7+salt)%arr.length];
-const isLens=n=>/\d+\s*mm|F\s?\d|f\/\d/i.test(n);
+
+function freshSeed(){
+  const t=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
+  return (Math.floor(Math.random()*0x7fffffff) ^ (Date.now()<<7) ^ (Math.floor(t*1000)))>>>0;
+}
+// CHIP_SEED：這次打開頁面要顯示哪些關鍵字；TEXT_SEED：評論句子的挑選與排序（「換個說法」會換）
+const CHIP_SEED=freshSeed();
+let TEXT_SEED=freshSeed();
+
+function mulberry32(a){
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+let _rng=mulberry32(TEXT_SEED);
+function useSeed(s){ _rng=mulberry32(s>>>0); }
+function rnd(){ return _rng(); }
+function pick(arr){ return arr[Math.floor(rnd()*arr.length)]; }
+function shuffle(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+const sel={appraisal:[],service:[],price:[],overall:[],place:[]};
+
+// 每個關鍵字對應 4～6 句「獨立成句」的短評，口語、不文謅謅；任何一句單獨看都通順
+const POOLS={
+  appraisal:[
+    ['商品狀況說明清楚',[
+      '機況講得很清楚，沒有含糊帶過。',
+      '每個地方的使用痕跡，店員都有一一說明。',
+      '拿到手的狀況跟店員講的一樣。',
+      '買二手最怕機況不清楚，這裡都會先講明白。',
+      '外觀和功能的狀況都有交代，不用自己猜。',
+      '該注意的地方店員會主動提醒。']],
+    ['實機可以試拍',[
+      '現場可以直接拿起來拍，不是只能看。',
+      '買之前先試拍過，對焦和快門的手感都能確認。',
+      '可以先試拍再決定，這點讓我安心很多。',
+      '店裡有實機可以試，不用只靠照片和規格下決定。',
+      '先拍幾張看看成像再買，比較不會買錯。']],
+    ['保固說明清楚',[
+      '保固怎麼算、怎麼送修，店員都有解釋清楚。',
+      '保固的範圍講得很明白，不是隨口帶過。',
+      '買之前就把保固條件說清楚，比較放心。',
+      '買回去如果有狀況，保固怎麼處理都先講好了。',
+      '有保固，萬一有問題知道可以找誰。']],
+    ['選機建議很專業',[
+      '店員先問我平常拍什麼，再推薦適合的機型。',
+      '推薦的機型符合我的預算和用途，沒有一直往貴的推。',
+      '店員很懂相機，問到不同機型的差別都答得出來。',
+      '幫我比較了幾台，最後選起來很有方向。',
+      '聽完建議之後，比較知道自己該買哪一台。',
+      '建議是照我的需求在講，不是在背規格。']],
+    ['配件內容說明清楚',[
+      '電池、充電器、盒裝有沒有，買之前都講得清清楚楚。',
+      '配件有哪些都確認過，拿到手跟說的一樣。',
+      '附的配件和沒附的都先說明，不會有落差。',
+      '原盒和配件的狀況都有交代。',
+      '買之前就知道會拿到什麼，不用擔心少東西。']],
+    ['快門數有說明',[
+      '快門數有告訴我，買起來比較有底。',
+      '買二手最在意快門數，這裡都會先說明。',
+      '快門數有確實告知，買二手比較有依據。',
+      '快門數跟機況一起交代，不用自己去猜。',
+      '有講目前的快門數，我可以評估這台還能用多久。']],
+    ['使用痕跡都有講',[
+      '哪裡有刮痕、磨損，店員都會直接指給我看。',
+      '外觀的使用痕跡事先就說了，拿到手沒有落差。',
+      '小刮痕這類細節也沒有避而不談。',
+      '使用過的痕跡講得很老實，我自己也看得清楚。',
+      '有痕跡的地方事先就知道，不會買回家才發現。']],
+    ['可以帶到店外試拍',[
+      '可以帶到店門口或外面試拍，不用只在店裡拍幾張。',
+      '店員讓我拿到外面試拍，光線不一樣，成像也看得比較準。',
+      '願意讓客人拿到店外試拍，覺得很有誠意。',
+      '能到外面實際拍看看，比在店裡拍更有參考價值。',
+      '試拍不限在店裡，這點我很喜歡。']],
+    ['功能都有當場測試',[
+      '對焦、快門、螢幕這些功能，買之前都有當場測給我看。',
+      '功能是不是正常，店員會當場確認，不用回家才知道。',
+      '買之前把主要功能都測過一輪，比較放心。',
+      '不是只看外觀，功能也有確實測試。',
+      '當場測試完都沒問題，我才決定買。']],
+    ['機況跟描述相符',[
+      '實機拿到手，跟事先說的狀況一致。',
+      '機況跟說明的一樣，沒有落差。',
+      '看到實物，發現跟描述很接近，沒有誇大。',
+      '說的跟看到的一樣，這點很加分。',
+      '買二手最怕實物跟描述不同，這次完全沒有這個問題。']],
+    ['會說明哪裡有瑕疵',[
+      '有瑕疵的地方店員會自己先講，不用我問。',
+      '缺點也會老實告訴我，不是只講優點。',
+      '小瑕疵都有先提醒，我買得比較安心。',
+      '哪裡不完美都說清楚，我才能判斷划不划算。',
+      '不會把缺點藏起來，這點我很欣賞。']],
+    ['鏡片狀況有檢查',[
+      '鏡頭有沒有霉點、灰塵，店員有檢查也有告訴我結果。',
+      '鏡片的狀況有幫我看過，說明得很清楚。',
+      '發霉、刮傷這些二手鏡頭常見的問題，都有確認過。',
+      '買鏡頭最擔心鏡片狀況，這裡有先檢查過。',
+      '鏡片狀況有檢查過，買鏡頭比較放心。']],
+    ['檢測過程看得到',[
+      '檢查機況的時候我可以在旁邊看，不是只聽店員說。',
+      '有實際檢測，不是口頭保證機況很好。',
+      '檢測的項目有一一說明，我也比較懂在看什麼。',
+      '機況怎麼檢查的，店員願意解釋。',
+      '檢測過程很透明，買起來比較有信心。']],
+    ['保固怎麼用有教',[
+      '保固怎麼使用、要找誰，店員都有教我。',
+      '之後如果要送修，流程在買的時候就講清楚了。',
+      '保固不是只告訴我期限，連怎麼申請都有說明。',
+      '保固要怎麼用，我一開始就知道了，不用到時候才問。',
+      '售後要怎麼處理有交代，我比較放心。']],
+    ['盒裝內容列得清楚',[
+      '盒子裡有什麼，店員都一項一項列給我看。',
+      '打開盒子，內容跟清單一樣。',
+      '原廠配件和附贈的東西講得很清楚。',
+      '買之前就知道會附哪些東西，拿到手沒有少。',
+      '附贈的配件有先說明，不會到最後才發現沒有。']]
+  ],
+  service:[
+    ['態度親切有耐心',[
+      '店員很親切，問再多次也不會不耐煩。',
+      '整個過程態度都很好，很有耐心回答。',
+      '我問題很多，店員還是很有耐心一個一個回。',
+      '服務態度很好，在店裡待著很自在。',
+      '店員講話很客氣，沒有讓我覺得被催。']],
+    ['問什麼都有回答',[
+      '不管問什麼，店員都認真回答。',
+      '小問題也有好好回，沒有被敷衍的感覺。',
+      '我不懂的地方都問得到答案。',
+      '有問題隨時可以問，店員都解釋得很清楚。',
+      '問到比較細的問題，店員也答得出來。']],
+    ['完全沒有壓迫感',[
+      '完全不會被推銷，可以慢慢看慢慢想。',
+      '沒有壓力，想再比較一下也沒關係。',
+      '逛的時候店員不會一直跟著，需要時才過來。',
+      '店員不會一直催我買，氣氛很輕鬆。',
+      '在店裡看相機沒有壓迫感，這點很重要。']],
+    ['解說讓人放心',[
+      '店員解說得很清楚，聽完比較有把握。',
+      '該注意的地方都有提醒，我比較放心。',
+      '說明很好懂，不會聽完還是一頭霧水。',
+      '聽完店員的解釋，我比較有信心了。',
+      '使用上要注意什麼，店員都有講。']],
+    ['很有誠信',[
+      '店員講話很老實，不會亂誇大。',
+      '好的壞的都會說，感覺很可信。',
+      '整個過程給我很踏實的感覺。',
+      '沒有被話術帶著走，講的都很實在。']],
+    ['不會硬推高價',[
+      '我說了預算之後，店員就照預算幫我挑，沒有硬推貴的。',
+      '沒有一直叫我升級到更貴的機型。',
+      '推薦的都在我的預算內，不會為了成交亂推。',
+      '店員有告訴我預算內怎麼選比較划算，不是只推高價的。',
+      '不會硬推貴的，反而會說哪些錢可以省。']],
+    ['新手也聽得懂',[
+      '我是新手，店員用很白話的方式解釋，我聽得懂。',
+      '沒有一堆專有名詞，新手也能跟上。',
+      '對不太懂相機的人很友善，不會讓人覺得問題太笨。',
+      '解釋方式很生活化，聽完就知道差在哪裡。',
+      '第一次買相機也不用怕，店員會慢慢講。']],
+    ['願意慢慢比較',[
+      '店員願意陪我一台一台慢慢比較。',
+      '我想多比較幾台，他們也很有耐心拿給我看。',
+      '比較的時候不會催，可以慢慢選。',
+      '好幾台一起比，店員還是很耐心地說明差別。',
+      '不急著要我決定，讓我自己想清楚。']],
+    ['回答很實在',[
+      '問到的都是直接的答案，不繞圈子。',
+      '店員回答得很實在，不會講得太漂亮。',
+      '不會用話術帶過，講的就是實際狀況。',
+      '我問這台適不適合，店員會老實說。',
+      '回覆很直接，我比較好判斷。']],
+    ['氣氛輕鬆好詢問',[
+      '店裡的氣氛很輕鬆，問問題不會有壓力。',
+      '進去不會覺得拘束，聊起來很自然。',
+      '在店裡可以放心地問，不用怕問錯。',
+      '整家店的氣氛很舒服，很好開口。',
+      '跟店員聊天很自在，不像在被推銷。']],
+    ['會先問使用需求',[
+      '店員會先問我平常拍什麼、預算多少，再推薦。',
+      '一開始不是直接推某一台，而是先了解我的需求。',
+      '先聊我的使用情境，再建議適合的機型，很用心。',
+      '他們會問我想拍什麼，建議才有針對性。',
+      '需求問清楚之後，選起來就有方向。']],
+    ['說明有條理',[
+      '店員的說明很有條理，聽得很順。',
+      '重點一項一項講，不會越聽越亂。',
+      '解釋的順序很清楚，容易理解。',
+      '比較不同機型的時候，差別講得很清楚。',
+      '講解有重點，不會講一堆聽不懂的。']],
+    ['讓人可以慢慢決定',[
+      '讓我自己慢慢決定，沒有被催。',
+      '想清楚再買也沒關係，店員不會一直問我買不買。',
+      '決定權在我，沒有被推著走。',
+      '我說想回去考慮，店員也沒有逼我當場決定。',
+      '不用急著當場決定，這點讓我很放心。']],
+    ['溝通很直球',[
+      '店員講話很直接，適不適合都會明講。',
+      '溝通很直球，不會繞圈子。',
+      '好或不好都直接說，我反而覺得安心。',
+      '不適合的地方會直接告訴我，不會硬說好。',
+      '講話直接又誠懇，我很喜歡這樣。']],
+    ['售後也願意再問',[
+      '買完之後有問題，還是可以再問店員。',
+      '售後的問題也有人回，不是賣完就不管。',
+      '店員有說買了之後有疑問可以再聯絡。',
+      '使用上遇到問題，還有地方可以問，很安心。',
+      '買完不是就結束了，後續還能請教。']]
+  ],
+  price:[
+    ['價格透明',[
+      '價格標得很清楚，不用再問來問去。',
+      '標價很透明，結帳也沒有多出來的費用。',
+      '看到標價就知道要付多少，很清楚。',
+      '價錢都寫得明明白白，沒有模糊空間。',
+      '買的時候價格很透明，比較放心。']],
+    ['價格合理',[
+      '價格我覺得很合理。',
+      '以這個機況來說，價錢算合理。',
+      '跟我之前問過的價格比起來，算合理。',
+      '價位不會讓人嚇到，我覺得合理。',
+      '這個價錢我可以接受，也覺得合理。']],
+    ['CP值高',[
+      '以這個價錢來說，CP 值很高。',
+      '這個價格買到這樣的機況，覺得很值得。',
+      '花的錢跟得到的條件很對等，CP 值不錯。',
+      '預算有限的話，這裡的 CP 值很可以。',
+      '算一算很划得來，CP 值很不錯。']],
+    ['比預期划算',[
+      '價錢比我預期的還要划算。',
+      '原本以為會更貴，結果比想像中便宜。',
+      '比我之前問過的幾個地方划算。',
+      '最後的價格比我預想的還要好。',
+      '價格比預期友善，買得很開心。']],
+    ['跟行情差不多',[
+      '價格跟外面的行情差不多，沒有貴很多。',
+      '我對照過行情，這裡的價格算正常。',
+      '價錢落在合理的行情範圍內。',
+      '沒有開得比市場高，我覺得可以接受。',
+      '跟網路上看到的行情差不多。']],
+    ['標價看得清楚',[
+      '標價一看就懂，不用猜。',
+      '價錢標示得很清楚，好比較。',
+      '每台的價格都看得到，不用再開口問。',
+      '價格標在看得到的地方，逛起來很方便。',
+      '標價明確，沒有隨口報價的感覺。']],
+    ['沒有臨時加價',[
+      '結帳的時候沒有多收任何費用。',
+      '講好的價錢就是最後的價錢，沒有臨時加價。',
+      '沒有隱藏費用，付的跟說的一樣。',
+      '價格從頭到尾都沒有變，很放心。',
+      '沒有被臨時加錢，這點很重要。']],
+    ['以機況來說公道',[
+      '以這個機況來說，價格很公道。',
+      '看過實機的狀況，覺得價錢跟品質是對得上的。',
+      '機況有到這個水準，價格算公道。',
+      '價格跟機況相比很合理。',
+      '這個價格買到這樣的狀況，我覺得公道。']],
+    ['可以接受這個價',[
+      '這個價錢在我的預算內，可以接受。',
+      '價格我可以接受，也沒有被當冤大頭的感覺。',
+      '付這筆錢我覺得沒問題。',
+      '這個價格是我能接受的範圍。',
+      '以我的預算來看，這個價格剛剛好。']],
+    ['不會貴得離譜',[
+      '價格不會貴得離譜，逛起來也比較放心。',
+      '價格沒有開得很高，買起來沒壓力。',
+      '價位在合理範圍內，沒有嚇到我。',
+      '比我想像中好入手，價格不算誇張。',
+      '不會有「怎麼這麼貴」的感覺。']],
+    ['價錢講得明白',[
+      '價錢怎麼算都有講清楚。',
+      '報價很直接，沒有繞圈子。',
+      '價格包含什麼、不包含什麼，都有說明。',
+      '買之前就把價錢談清楚了，很安心。',
+      '報價的方式很清楚，我不會有疑問。']],
+    ['比想像中友善',[
+      '價格比想像中友善。',
+      '看到價格的時候，比我預期的輕鬆多了。',
+      '原本怕預算不夠，結果還在範圍內。',
+      '價位比我想的更親民。',
+      '對預算有限的人也算友善。']]
+  ],
+  overall:[
+    ['會再來',[
+      '以後有需要還是會再來。',
+      '下次要換器材，我還會來這裡。',
+      '之後想買什麼，應該還是會先來這裡看看。',
+      '會想再來逛逛。',
+      '這次買得很滿意，下次還會再來。']],
+    ['已經推薦給朋友',[
+      '我已經跟朋友提過這家店了。',
+      '身邊有朋友想買相機，我都會推薦這裡。',
+      '有朋友在問的時候，我會介紹這裡給他們。',
+      '已經推薦給朋友，他們也想去看看。',
+      '這家店我會推薦給想買二手相機的朋友。']],
+    ['是目前遇過比較好的',[
+      '這是我目前買二手相機遇過體驗比較好的一家。',
+      '跟我之前去過的幾家比，這裡自在很多。',
+      '這次的購買經驗比我預期的還要好。',
+      '這家店給我的感覺很好，是目前最舒服的一次。',
+      '逛過幾家，這裡是我最喜歡的。']],
+    ['讓人很安心',[
+      '在這裡買相機很安心。',
+      '整個購買過程都很踏實，沒有不安的感覺。',
+      '買二手的擔心在這裡少很多。',
+      '付錢的時候心裡很踏實。',
+      '比起網路買賣，來店裡買比較安心。']],
+    ['過程很踏實',[
+      '整個過程很踏實，每個步驟都很清楚。',
+      '從看相機到結帳都很順，沒有不清楚的地方。',
+      '每一步都有說明，我不會覺得被矇在鼓裡。',
+      '買的過程很順暢，沒有什麼好挑剔的。',
+      '整個流程很實在。']],
+    ['下次還會考慮',[
+      '下次要買器材，還是會考慮這家。',
+      '之後如果要換機，會先想到這裡。',
+      '以後有需要，這裡會是我的選擇之一。',
+      '之後要買鏡頭的話，也會來這裡看看。',
+      '想再買的時候，應該還會來。']],
+    ['適合再來問問',[
+      '之後有問題，我會再來問問看。',
+      '想再了解新器材的時候，還想來這裡聊聊。',
+      '以後想換機，還會再來問問店員的意見。',
+      '有器材上的問題，覺得可以再來請教。',
+      '這家店值得再來問問。']],
+    ['整體很滿意',[
+      '這次買相機我很滿意。',
+      '這次買相機的經驗讓我很滿意。',
+      '從頭到尾都很滿意。',
+      '沒有什麼不滿意的地方。',
+      '買到想要的相機，也有愉快的經驗。']],
+    ['買得比較放心',[
+      '買下去的時候沒有猶豫，心裡很踏實。',
+      '最後下手時，沒有買錯的擔心。',
+      '買完之後也沒有後悔。',
+      '買得很放心，沒有買錯的感覺。',
+      '付款之前該確認的都確認過了，買得放心。']],
+    ['值得來看看',[
+      '想買二手相機的話，值得來看看。',
+      '如果也在找相機，可以來這裡看看。',
+      '推薦有在猶豫的人來走一趟。',
+      '值得專程過來看看。',
+      '在找相機的朋友，可以考慮這家。']],
+    ['體驗比預期好',[
+      '這次的體驗比我預期的還要好。',
+      '本來沒有抱太大期待，結果很不錯。',
+      '實際來了才發現，比我想像中好很多。',
+      '沒想到買相機可以這麼輕鬆。',
+      '這次經驗比想像中順利。']],
+    ['會想再逛',[
+      '有空還會想再來逛逛。',
+      '店裡的相機很多，之後會想再來看看。',
+      '是會讓人想再走進去逛的店。',
+      '路過的話，我會想再進去看看。',
+      '之後有空會再來逛逛。']]
+  ],
+  place:[
+    ['捷運過來方便',[
+      '搭捷運過去很方便，不用開車也沒問題。',
+      '我是搭捷運過去的，交通很方便。',
+      '店的位置大眾運輸就到得了，對沒開車的人很友善。',
+      '捷運就能到，來回都很方便。']],
+    ['出捷運站走路就到',[
+      '從捷運站走過去不會很遠，走路就到了。',
+      '出捷運站走一下就到店了。',
+      '店離捷運站很近，走過去很方便。',
+      '下了捷運走路過去就到，很輕鬆。']],
+    ['店面好找',[
+      '店面很好找，照著地圖走就到了。',
+      '店面位置很明顯，不用找很久。',
+      '店面一眼就看到了，不會走錯。',
+      '地址很清楚，導航過去就到了。']],
+    ['位置清楚好找',[
+      '店的位置很清楚，導航一下就到。',
+      '路好認，要去店裡不會繞來繞去。',
+      '地點很明確，不熟路也走得到。',
+      '要去店裡的路很好認。']],
+    ['第一次來也好找',[
+      '我第一次去也很順利就找到店了。',
+      '沒去過的人也不會迷路，店很好找。',
+      '第一次到店也找得到，不用擔心。',
+      '不熟路也能順利找到店。']],
+    ['交通不麻煩',[
+      '交通蠻方便的，過去不會很麻煩。',
+      '過去的路上很順，比我想像中輕鬆。',
+      '要去店裡來回都很方便。',
+      '交通上不用太擔心，去一趟很輕鬆。']],
+    ['值得專程跑一趟',[
+      '特地跑一趟過去，覺得值得。',
+      '專程跑這一趟是值得的。',
+      '就算要特地過去，我也覺得值得。',
+      '不是順路也值得特地來一趟。']],
+    ['跑一趟沒白跑',[
+      '專程跑一趟，沒有白跑。',
+      '這趟出門很值得，沒有白跑。',
+      '特地過去一趟，真的有收穫。',
+      '這一趟過去，我沒有後悔。']]
+  ]
+};
+
+// 選購方式（保留現有的三個選項）
+const CHANNEL={
+  '門市親自選購':[
+    '我是直接到店裡挑的。',
+    '直接到門市看實機，比看照片踏實。',
+    '我是到店裡親自選的，現場看過實機。',
+    '我自己跑了一趟門市，看過實機才決定。'],
+  '先線上詢問再到店':[
+    '先在線上問清楚，再到店裡看實機。',
+    '我先傳訊息詢問，後來才到店裡。',
+    '線上先問過，到店裡再確認一次。',
+    '來之前先在線上問過，到店裡實機都有看到。'],
+  '透過社群認識到店':[
+    '我是在社群上看到這家店才來的。',
+    '先在社群上認識這家店，後來才到店裡。',
+    '看到社群上的介紹，就想來看看實機。',
+    '從社群認識之後，才決定到店裡看看。']
+};
+
+// 意思太接近的關鍵字，同一篇只用其中一個，避免讀起來重複
+const CLUSTERS=[
+  ['價格透明','標價看得清楚','沒有臨時加價','價錢講得明白'],
+  ['價格合理','以機況來說公道','可以接受這個價','跟行情差不多','不會貴得離譜','CP值高','比預期划算','比想像中友善'],
+  ['商品狀況說明清楚','機況跟描述相符','使用痕跡都有講','會說明哪裡有瑕疵'],
+  ['保固說明清楚','保固怎麼用有教','售後也願意再問'],
+  ['實機可以試拍','可以帶到店外試拍','功能都有當場測試'],
+  ['配件內容說明清楚','盒裝內容列得清楚'],
+  ['快門數有說明','鏡片狀況有檢查','檢測過程看得到'],
+  ['問什麼都有回答','回答很實在','溝通很直球','解說讓人放心','說明有條理','新手也聽得懂'],
+  ['完全沒有壓迫感','讓人可以慢慢決定','願意慢慢比較','不會硬推高價','氣氛輕鬆好詢問'],
+  ['選機建議很專業','會先問使用需求'],
+  ['店面好找','位置清楚好找','第一次來也好找'],
+  ['捷運過來方便','出捷運站走路就到','交通不麻煩'],
+  ['值得專程跑一趟','跑一趟沒白跑'],
+  ['會再來','下次還會考慮','會想再逛','適合再來問問'],
+  ['讓人很安心','買得比較放心','過程很踏實'],
+  ['整體很滿意','體驗比預期好','是目前遇過比較好的'],
+  ['值得來看看','已經推薦給朋友']
+];
+const CLUSTER_OF={};
+CLUSTERS.forEach((c,i)=>c.forEach(k=>{CLUSTER_OF[k]=i;}));
+
+// 開頭：只講對這家店的整體感覺，不寫買了什麼
+const OPENINGS=[
+  '在林相攝影買相機，整個過程很順利。',
+  '很開心在林相攝影買到想要的相機。',
+  '來林相攝影買相機，體驗比我想像中好。',
+  '推薦想買二手相機的人來林相攝影看看。',
+  '在林相攝影買了相機，想分享一下這次的經驗。',
+  '這次在林相攝影買相機，感覺很好。',
+  '來林相攝影買相機，是一次很舒服的經驗。',
+  '林相攝影的服務跟機況都讓我很滿意。',
+  '在林相攝影買相機，讓我覺得很放心。',
+  '買二手相機會擔心很正常，在林相攝影買就放心多了。',
+  '想買二手相機的話，林相攝影值得一看。',
+  '在林相攝影買相機，比我想像中輕鬆。',
+  '這次在林相攝影的購買經驗很好。',
+  '謝謝林相攝影，買相機的過程很愉快。',
+  '給還在猶豫要不要買二手相機的人參考，林相攝影真的不錯。',
+  '買相機不是小錢，在林相攝影買讓我比較放心。',
+  '林相攝影是一家讓人買得安心的店。',
+  '在林相攝影買相機，整體感覺很踏實。'
+];
+
+// 器材句：獨立成句，放在中後段，不一定出現
+const EQ_SENTENCES=[
+  n=>`買了 ${n}，機況跟說明的一樣。`,
+  n=>`我買的是 ${n}，拿到手很滿意。`,
+  n=>`這次入手 ${n}，目前用起來很滿意。`,
+  n=>`${n} 是在這裡買的，買之前有先看過實機。`,
+  n=>`這次買了 ${n}，很符合我的需求。`,
+  n=>`入手了 ${n}，跟當初想像的差不多。`,
+  n=>`買的是 ${n}，狀況比我預期的還好。`,
+  n=>`帶了 ${n} 回家，很開心。`
+];
+
+const PHRASE_MAP={}, GROUP_OF={};
+Object.keys(POOLS).forEach(g=>{
+  POOLS[g].forEach(([k,ss])=>{ PHRASE_MAP[k]=ss; GROUP_OF[k]=g; });
+});
+Object.keys(CHANNEL).forEach(k=>{ PHRASE_MAP[k]=CHANNEL[k]; GROUP_OF[k]='channel'; });
+
+const SHOW_COUNT={appraisal:5,service:5,price:4,overall:4,place:3};
+const LEN_RANGE={short:[2,3],medium:[4,5],long:[6,8]};
+const EQ_PROB={short:0.3,medium:0.5,long:0.65};
 
 function renderEqChips(){
   const box=document.getElementById('eq-chips');
@@ -246,58 +705,116 @@ function toggleEq(el,i){
   if(idx===-1){eqSel.push(n);el.classList.add('on');}else{eqSel.splice(idx,1);el.classList.remove('on');}
   update();
 }
-document.addEventListener('DOMContentLoaded',()=>{renderEqChips();update();});
 
-// 器材句：多種說法，避免每則評論都一樣
-function eqSentence(){
-  if(!eqSel.length)return '';
-  const names=eqSel.join('、');
-  return pick([
-    `這次入手了${names}`,
-    `在店裡找到${names}`,
-    `想入手相機，最後選了${names}`,
-    `來店找相機，買了${names}`,
-    `${names}是這次買回家的`,
-    `這次買的是${names}`,
-  ],3);
+function renderKeywordChips(){
+  useSeed(CHIP_SEED);
+  Object.keys(POOLS).forEach(group=>{
+    const box=document.getElementById('chips-'+group);
+    if(!box)return;
+    const n=SHOW_COUNT[group]||4;
+    const picked=shuffle(POOLS[group].map(x=>x[0])).slice(0,n);
+    box.innerHTML=picked.map(k=>{
+      return `<div class="chip" onclick="toggleChip(this,'${group}','${k}')">${k}</div>`;
+    }).join('');
+  });
 }
-// 偶爾自然帶到服務關鍵字，不是每則都塞
-function svcPhrase(){
-  const lens=eqSel.length&&eqSel.every(isLens);
-  return pick(['', '', `想買${lens?'鏡頭':'相機'}的可以參考`, '找二手相機可以來這裡看看', '', `想入手${lens?'鏡頭':'相機'}的很推薦這裡`],5);
-}
-const sel={appraisal:[],service:[],price:[],overall:[]};
-const starCaps=['','很遺憾，希望有機會改善','還可以，有進步空間','不錯的體驗','很滿意！','非常滿意，大力推薦！'];
 
-const synonyms={
-  '商品狀況說明清楚':['商品狀況講得很清楚','使用痕跡都有說明','每台現況都講明白'],
-  '實機可以試拍':['現場可以實際試拍','可以拿起來試拍再決定','試拍完再入手'],
-  '保固說明清楚':['保固範圍講得很清楚','保固條件說明到位','保固怎麼算都有解釋'],
-  '選機建議很專業':['選機建議很到位','依我的需求推薦','看得出很懂相機'],
-  '配件內容說明清楚':['配件有沒有都講清楚','電池記憶卡都有說明','盒裝內容很透明'],
-  '態度親切有耐心':['態度非常親切','人很好說話','非常有耐心','整個過程都很友善'],
-  '問什麼都有回答':['問什麼都認真回答','有問必答','沒有被敷衍'],
-  '完全沒有壓迫感':['完全不會強迫推銷','讓人從容決定','沒有任何壓力'],
-  '解說讓人放心':['說明讓人很安心','解釋得很到位','聽完說明完全放心'],
-  '很有誠信':['感受到誠信','給人很踏實的感覺','值得信任'],
-  '價格透明':['價格標得很清楚','沒有臨時加價','一眼就看懂價錢'],
-  '價格合理':['價錢很合理','跟市場行情差不多','不會貴得離譜'],
-  'CP值高':['CP值很高','這個價錢很值得','花得值得'],
-  '比預期划算':['比預期便宜','價錢比我想的好','比其他家划算'],
-  '會再來':['下次還會再來','以後想買相機還來這裡','會持續光顧'],
-  '已經推薦給朋友':['已經推薦給身邊朋友','朋友也打算來這裡','口耳相傳中'],
-  '是目前遇過最好的':['是我遇過最好的二手相機店','完全超出預期'],
-  '讓人很安心':['整個過程讓人非常安心','可以放心在這裡買相機'],
-};
-
-function getSyn(kw){
-  const arr=synonyms[kw];
-  if(!arr||!arr.length)return kw;
-  const opts=[kw,...arr];
-  let h=0;for(const c of kw)h=(h*31+c.charCodeAt(0))%997;
-  return opts[(SEED+h+rewriteIdx)%opts.length];
+function punct(s){
+  s=String(s||'').trim();
+  if(!s)return '';
+  return /[。！？!?]$/.test(s)?s:s+'。';
 }
-function applyVocab(arr){return arr.map(kw=>getSyn(kw));}
+function bare(s){ return String(s||'').trim().replace(/[。！？!?\s]+$/,''); }
+
+// 語氣只做很小的字詞調整，不改句子結構
+const FORMAL_MAP=[['很滿意','相當滿意'],['很踏實','相當踏實'],['很開心','相當開心'],['很舒服','相當舒適'],['很方便','相當方便'],['很清楚','相當清楚'],['很喜歡','相當喜歡'],['很值得','相當值得'],['很不錯','相當不錯'],['很實在','相當實在'],['很有耐心','相當有耐心'],['很親切','相當親切'],['很安心','相當安心'],['很放心','相當放心']];
+const HYPE_MAP=[['很滿意','超滿意'],['很安心','超安心'],['很值得','超值得'],['很踏實','超踏實'],['很有耐心','超有耐心'],['很舒服','超舒服'],['很開心','超開心']];
+function applyTone(sentences){
+  if(toneMode==='formal'){
+    return sentences.map(s=>FORMAL_MAP.reduce((t,[a,b])=>t.split(a).join(b),s).replace(/！/g,'。'));
+  }
+  if(toneMode==='enthusiastic'){
+    const out=sentences.map(s=>HYPE_MAP.reduce((t,[a,b])=>t.split(a).join(b),s));
+    const idx=shuffle(out.map((_,i)=>i).filter(i=>/。$/.test(out[i])));
+    idx.slice(0,Math.min(2,Math.ceil(out.length/3))).forEach(i=>{ out[i]=out[i].replace(/。$/,'！'); });
+    return out;
+  }
+  return sentences;
+}
+
+function buildText(){
+  useSeed((TEXT_SEED+rewriteIdx*7919)>>>0);
+  const own=(document.getElementById('own-text')?.value||'').trim();
+  const kws=[];
+  ['appraisal','service','price','place','overall'].forEach(g=>sel[g].forEach(k=>kws.push(k)));
+  if(channelVal) kws.push(channelVal);
+  if(!kws.length&&!own&&!eqSel.length) return '';
+
+  const [mn,mx]=LEN_RANGE[lenMode]||LEN_RANGE.short;
+  const total=mn+Math.floor(rnd()*(mx-mn+1));
+  const ownFirst=!!own&&rnd()<0.5;
+  const wantEq=eqSel.length>0&&rnd()<EQ_PROB[lenMode];
+  let wantOpen=!ownFirst&&rnd()<0.4;
+  if(!kws.length&&!own) wantOpen=true; // 只有器材句時，一定先有開頭，器材不能是第一句
+
+  let slots=total-(own?1:0)-(wantEq?1:0)-(wantOpen?1:0);
+  if(kws.length&&slots<1){
+    if(wantOpen){wantOpen=false;slots++;}
+    if(slots<1&&wantEq&&!own){/* 保留器材句，不再退讓 */}
+    slots=Math.max(slots,1);
+  }
+
+  // 依序挑關鍵字：同一組意思相近的只取一個；整體感受最多兩句
+  const chosen=[];const usedCl=new Set();let overallN=0;
+  for(const k of shuffle(kws)){
+    if(chosen.length>=slots)break;
+    const cl=CLUSTER_OF[k];
+    if(cl!=null&&usedCl.has(cl))continue;
+    if(GROUP_OF[k]==='overall'&&overallN>=2)continue;
+    if(cl!=null)usedCl.add(cl);
+    if(GROUP_OF[k]==='overall')overallN++;
+    chosen.push(k);
+  }
+
+  const body=[], tail=[];
+  chosen.forEach(k=>{
+    const item={t:pick(PHRASE_MAP[k]),g:GROUP_OF[k]};
+    (item.g==='overall'?tail:body).push(item);
+  });
+
+  if(own){
+    const o={t:punct(own),g:'own'};
+    if(ownFirst) body.unshift(o); else body.push(o);
+  }
+  if(wantEq){
+    const e={t:pick(EQ_SENTENCES)(eqSel.join('、')),g:'eq'};
+    // 器材句放在中後段，不放第一句
+    const lo=body.length?1:0;
+    const at=lo+Math.floor(rnd()*(body.length-lo+1));
+    body.splice(at,0,e);
+  }
+  let items=body.concat(tail);
+  if(wantOpen||(items.length&&items[0].g==='eq')) items.unshift({t:pick(OPENINGS),g:'open'});
+
+  // 兩句都很短、而且是不同主題時，偶爾併成一句，讀起來比較不像條列
+  const mergeable=g=>g==='appraisal'||g==='service'||g==='price'||g==='place';
+  const merged=[];
+  for(let i=0;i<items.length;i++){
+    const a=items[i],b=items[i+1];
+    if(b&&mergeable(a.g)&&mergeable(b.g)&&a.g!==b.g&&bare(a.t).length<=13&&bare(b.t).length<=13&&!/[，]/.test(a.t+b.t)&&rnd()<0){
+      merged.push({t:bare(a.t)+'，'+b.t,g:'mix'});i++;
+    }else merged.push(a);
+  }
+  items=merged;
+
+  let sents=applyTone(items.map(x=>punct(x.t)));
+  let text=sents.join('');
+  if(lenMode==='long'&&sents.length>=6&&rnd()<0.5){
+    const cut=Math.floor(sents.length/2);
+    text=sents.slice(0,cut).join('')+'\n\n'+sents.slice(cut).join('');
+  }
+  return text.trim();
+}
 
 function toggleChip(el,group,val){
   const arr=sel[group];const idx=arr.indexOf(val);
@@ -305,10 +822,10 @@ function toggleChip(el,group,val){
   else{arr.splice(idx,1);el.classList.remove('on');}
   rewriteIdx=0;update();
 }
-function setSingle(el,type,val){
+function setSingle(el,val){
   el.closest('.opt-row').querySelectorAll('.opt-btn').forEach(b=>b.classList.remove('on'));
   el.classList.add('on');
-  if(type==='channel')channelVal=val; else timeVal=val;
+  channelVal=val;
   rewriteIdx=0;update();
 }
 function setMode(el,type,val){
@@ -317,137 +834,11 @@ function setMode(el,type,val){
   if(type==='tone')toneMode=val; else lenMode=val;
   rewriteIdx=0;update();
 }
-function rewrite(){rewriteIdx++;update();showToast('換個說法了！');}
-
-function applyTone(text){
-  if(!text)return text;
-  if(toneMode==='formal'){
-    return text.replace(/超棒/g,'非常優異').replace(/超滿意/g,'非常滿意')
-      .replace(/大推！?/g,'誠摯推薦').replace(/推薦！/g,'強力推薦。')
-      .replace(/不錯/g,'相當不錯').replace(/！/g,'。');
-  }
-  if(toneMode==='enthusiastic'){
-    return text.replace(/推薦/g,'超級推薦').replace(/滿意/g,'超滿意')
-      .replace(/不錯/g,'超讚').replace(/！/g,'！！').replace(/。$/, '！');
-  }
-  return text;
-}
-
-const shortT=[
-  (ch,ti,a,s,p,o,star)=>{
-    const how=ch==='門市親自選購'?`直接去${STORE}選購`:ch==='先線上詢問再到店'?`先線上問過再去${STORE}`:ch==='透過社群認識到店'?`從社群認識後去${STORE}`:`來${STORE}找相機`;
-    const f=[...a,...s][0]||'';
-    const end=[...p,...o][0]||(star>=4?'推薦！':'還不錯。');
-    return `${how}，${ti?ti+'完成，':''}${f?f+'，':''}${end}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const picks=[...a,...s,...p,...o].sort(()=>Math.random()-0.5).slice(0,2).join('、');
-    return `${ch?ch+'，':''}${picks?picks+'，':''}${ti?ti+'搞定。':''}${star===5?'大推！':'推薦。'}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const sv=s[0]||'';const pr=p[0]||'';
-    return `${STORE}，${sv?sv+'，':''}${pr?pr+'，':''}${ti?ti+'解決，':''}${star>=4?'值得推薦！':'可以考慮。'}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const hi=[...a,...s].sort(()=>Math.random()-0.5)[0]||'';
-    const end=star===5?'給五星不手軟':star>=4?'推薦給有需要的人':'整體還行';
-    return `${ch?ch+'，到'+STORE+'，':'來'+STORE+'找相機，'}${hi?hi+'，':''}${ti?ti+'，':''}${end}！`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const feel=star===5?'超滿意':star===4?'蠻滿意的':'還可以';
-    const pick=[...a,...p].sort(()=>Math.random()-0.5)[0]||'';
-    return `${ti?ti+'，':''}${pick?pick+'，':''}整體${feel}。${o[0]||''}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const all=[...a,...s,...p,...o];
-    return `在${STORE}買相機，${all.slice(0,2).join('、')}${ti?'，'+ti+'完成':''}。${star>=4?'推薦！':'還不錯。'}`;
-  },
-];
-
-const mediumT=[
-  (ch,ti,a,s,p,o,star)=>{
-    const bg=ch==='門市親自選購'?`跑了一趟${STORE}選相機`:ch==='先線上詢問再到店'?`先線上問過再到${STORE}`:ch==='透過社群認識到店'?`從社群認識後到${STORE}`:`來${STORE}找相機`;
-    const ap=a.slice(0,2).join('、');const sv=s[0]||'';const pr=p[0]||'';
-    const cl=o[0]||(star>=4?'整體很推！':'整體還不錯。');
-    return `${bg}，${ti?ti+'就結束了，':''}${ap?ap+'，':''}${sv?sv+'，':''}${pr?pr+'，':''}${cl}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const intro=ch?`這次${ch}，到${STORE}買相機`:`最近來${STORE}想入手相機`;
-    const body=[a[0],s[0],p[0]].filter(Boolean).join('，');
-    return `${intro}，${ti?ti+'完成。':'整個流程挺順的。'}${body?body+'。':''}${o[0]?o[0]+'！':star>=4?'值得推薦！':''}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const picks=[...a,...s,...p].sort(()=>Math.random()-0.5).slice(0,3).join('、');
-    return `${ch?ch+'，':''}${picks?picks+'，':''}${ti?ti+'完成，':''}${star>=4?'推薦！':'還可以。'}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const feel=star===5?'完全超出預期':star===4?'整體很滿意':'還算不錯';
-    const sv=s.slice(0,2).join('、');const pr=p[0]||'';
-    return `在${STORE}買相機，${sv?sv+'，':''}${pr?pr+'，':''}${ti?ti+'搞定，':''}${feel}。${o[0]?o[0]+'！':''}`;
-  },
-];
-
-const longT=[
-  (ch,ti,a,s,p,o,star)=>{
-    const how=ch==='門市親自選購'?'親自到門市挑選':ch==='先線上詢問再到店'?'先線上詢問再來店':ch==='透過社群認識到店'?'從社群認識後來店':'直接來店找相機';
-    const t=ti?`${ti}就完成了，比我預期快很多。`:'整個流程比預期順暢。';
-    const ap=a.length?`
-商品說明方面，${a.join('、')}，整個過程讓我很放心。`:'';
-    const sv=s.length?`
-服務上，${s.join('、')}，完全沒有壓迫感。`:'';
-    const pr=p.length?`
-價格方面，${p.join('、')}，沒什麼好挑剔的。`:'';
-    const cl=o.length?`\n${o.join('、')}，${star===5?'五星好評！':'推薦！'}`:(star>=4?'\n整體很推薦！':'');
-    return `最近想入手相機，朋友推薦來${STORE}看看，${how}，${t}${ap}${sv}${pr}${cl}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const how=ch?`採用${ch}，`:'';
-    const t=ti?`${ti}搞定，效率不錯。`:'流程蠻順的。';
-    const parts=[
-      a.length?`商品說明：${a.join('、')}。`:'',
-      s.length?`服務：${s.join('、')}。`:'',
-      p.length?`價格：${p.join('、')}。`:'',
-    ].filter(Boolean).join('\n');
-    const cl=o.length?o.join('、')+'，下次還會來。':star>=4?'整體很滿意，推薦！':'整體還算不錯。';
-    return `拍照多年，這次想入手相機，到${STORE}來找。\n\n${how}${t}${parts?'\n\n'+parts:''}\n\n${cl}`;
-  },
-  (ch,ti,a,s,p,o,star)=>{
-    const body=[...a,...s].sort(()=>Math.random()-0.5).slice(0,3).join('、');
-    const pr=p[0]||'';const cl=o.length?o.slice(0,2).join('、')+'。':star>=4?'會再來。':'可以考慮。';
-    return `第一次來${STORE}，本來有點擔心，結果比想像中好很多。
-${ch?ch+'，':''}${ti?ti+'就完成整個流程。':''}
-${body?body+'，':''}${pr?pr+'。':''}
-${cl}${star===5?'給滿分！':''}`;
-  },
-];
-
-function buildText(){
-  const a=applyVocab([...sel.appraisal]);
-  const s=applyVocab([...sel.service]);
-  const p=applyVocab([...sel.price]);
-  const o=applyVocab([...sel.overall]);
-  const own=(document.getElementById('own-text')?.value||'').trim();
-  if(!channelVal&&!timeVal&&![...a,...s,...p,...o].length&&!own)return null;
-  const bank=lenMode==='short'?shortT:lenMode==='medium'?mediumT:longT;
-  const fn=bank[(SEED+rewriteIdx)%bank.length];
-  let body=applyTone(fn(channelVal,timeVal,a,s,p,o,starVal));
-  const eq=eqSentence();
-  const end=/[。！!？?]$/;
-  if(eq){
-    // 器材句隨機放在開頭或第一句之後
-    if((SEED+rewriteIdx)%2===0) body=eq+'。'+body;
-    else{const i=body.search(/[，。！\n]/);body=i>0?body.slice(0,i+1)+eq+'，'+body.slice(i+1):eq+'。'+body;}
-  }
-  if(own){
-    const o2=end.test(own)?own:own+'。';
-    // 客人自己的話放在中間或結尾
-    const lines=body.split('\n');
-    if(lines.length>2&&(SEED%2===0)) lines.splice(lines.length-1,0,o2), body=lines.join('\n');
-    else body=(end.test(body)?body:body+'。')+o2;
-  }
-  const sv=svcPhrase();
-  if(sv&&eqSel.length) body=(end.test(body)?body:body+'。')+sv+'。';
-  return body.replace(/，，/g,'，').replace(/。。/g,'。').replace(/，。/g,'。');
+function rewrite(){
+  TEXT_SEED=freshSeed();
+  rewriteIdx++;
+  update();
+  showToast('換個說法了！');
 }
 
 function update(){
@@ -457,12 +848,12 @@ function update(){
   else el.textContent=t;
 }
 
-let cdTimer=null;
 function goGoogle(){
   const t=document.getElementById('preview').textContent;
   if(!t||t.includes('選擇上方')){showToast('請先選擇關鍵字');return;}
   navigator.clipboard.writeText(t).then(()=>showOverlay()).catch(()=>window.open(GOOGLE_URL,'_blank'));
 }
+let cdTimer=null;
 function showOverlay(){
   const ov=document.getElementById('paste-overlay');ov.classList.add('show');
   let sec=3;document.getElementById('paste-countdown').textContent=sec+' 秒後自動跳轉…';
@@ -481,6 +872,36 @@ function showToast(msg){
   const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'),2200);
 }
+
+// 測試用：同樣勾選、不同次產生
+window.__genForTest=function(o){
+  if(o.seed!=null) TEXT_SEED=o.seed>>>0;
+  rewriteIdx=o.rewriteIdx||0;
+  channelVal=o.channel||'';
+  if(o.tone) toneMode=o.tone;
+  if(o.len) lenMode=o.len;
+  eqSel.splice(0,eqSel.length,...(o.eq||[]));
+  Object.keys(sel).forEach(g=>{sel[g]=(o.sel&&o.sel[g])?o.sel[g].slice():[];});
+  const el=document.getElementById('own-text'); if(el) el.value=o.own||'';
+  return buildText();
+};
+window.__pools=function(){
+  const out={};Object.keys(POOLS).forEach(g=>{out[g]=POOLS[g].map(x=>x[0]);});return out;
+};
+window.__visibleChips=function(){
+  const out={};
+  Object.keys(POOLS).forEach(g=>{
+    const box=document.getElementById('chips-'+g);
+    out[g]=box?[...box.querySelectorAll('.chip')].map(e=>e.textContent.trim()):[];
+  });
+  return out;
+};
+
+document.addEventListener('DOMContentLoaded',()=>{
+  renderEqChips();
+  renderKeywordChips();
+  update();
+});
 </script>
 </body>
 </html>
