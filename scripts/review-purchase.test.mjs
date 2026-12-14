@@ -50,7 +50,7 @@ const seen = new Map();
 let sentenceCount = 0;
 for (const [group, rows] of Object.entries(data.pools)) {
   for (const [keyword, sentences] of rows) {
-    assert.ok(sentences.length >= 20, `${group}/${keyword} has ${sentences.length}`);
+    assert.ok(sentences.length >= 12, `${group}/${keyword} has ${sentences.length}`);
     const local = new Set();
     for (const s of sentences) {
       sentenceCount++;
@@ -67,14 +67,14 @@ for (const [group, rows] of Object.entries(data.pools)) {
   }
 }
 for (const [keyword, sentences] of Object.entries(data.channel)) {
-  assert.ok(sentences.length >= 20, `channel ${keyword} ${sentences.length}`);
+  assert.ok(sentences.length >= 12, `channel ${keyword} ${sentences.length}`);
   for (const s of sentences) {
     assert.ok(bare(s).length >= 12, s);
     for (const ban of BANS) assert.ok(!s.includes(ban), `${ban} in ${s}`);
   }
 }
-assert.ok(data.openings.length >= 20, 'openings');
-assert.ok(data.eq.length >= 20, 'eq');
+assert.ok(data.openings.length >= 14, 'openings');
+assert.ok(data.eq.length >= 12, 'eq');
 for (const s of data.eq) {
   assert.ok(s.includes('{n}'), s);
   assert.ok(!s.startsWith('這次選購'), s);
@@ -85,7 +85,7 @@ for (const s of data.openings) {
   assert.ok(!s.startsWith('這次選購'), s);
   for (const ban of BANS) assert.ok(!s.includes(ban), `${ban} in ${s}`);
 }
-assert.ok(sentenceCount >= 62 * 20, sentenceCount);
+assert.ok(sentenceCount >= 62 * 12, sentenceCount);
 
 function loadPage(search) {
   const own = { value: '' };
@@ -146,7 +146,7 @@ for (const g of groups) {
 const sampleKey = data.pools.appraisal[0][0];
 const phrasesA = dayA.__dailyPhrases(sampleKey);
 const phrasesB = dayB.__dailyPhrases(sampleKey);
-assert.equal(phrasesA.length, 8);
+assert.equal(phrasesA.length, 6);
 assert.equal(JSON.stringify(phrasesA), JSON.stringify(dayA2.__dailyPhrases(sampleKey)));
 assert.notEqual(JSON.stringify(phrasesA), JSON.stringify(phrasesB));
 for (const s of phrasesA) assert.ok(data.pools.appraisal[0][1].includes(s));

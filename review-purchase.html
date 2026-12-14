@@ -257,7 +257,7 @@ function dailyTake(arr, salt, count){
   return seededShuffle(list, (DAY_SEED ^ hash32(String(salt)))>>>0).slice(0,n);
 }
 
-const DAILY_SENT=8;
+const DAILY_SENT=6;
 const REVIEW_DATA=globalThis.REVIEW_DATA||{pools:{},channel:{},openings:[],eq:[]};
 const POOLS=REVIEW_DATA.pools;
 
