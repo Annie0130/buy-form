@@ -257,7 +257,7 @@ function dailyTake(arr, salt, count){
   return seededShuffle(list, (DAY_SEED ^ hash32(String(salt)))>>>0).slice(0,n);
 }
 
-const DAILY_SENT=6;
+const DAILY_SENT=4;
 const REVIEW_DATA=globalThis.REVIEW_DATA||{pools:{},channel:{},openings:[],eq:[]};
 const POOLS=REVIEW_DATA.pools;
 
@@ -284,9 +284,9 @@ const EQ_SENTENCES=dailyTake(REVIEW_DATA.eq||[], 'eq', DAILY_SENT).map(t=>functi
 
 // 意思太接近的關鍵字，同一篇只用其中一個，避免讀起來重複
 const CLUSTERS=[
-  ['價格透明','標價看得清楚','沒有臨時加價','價錢講得明白'],
-  ['價格合理','以機況來說公道','可以接受這個價','跟行情差不多','不會貴得離譜','CP值高','比預期划算','比想像中友善'],
-  ['商品狀況說明清楚','機況跟描述相符','使用痕跡都有講','會說明哪裡有瑕疵'],
+  ['價格透明','標價看得清楚','標價就是結帳價','價錢講得明白'],
+  ['價格合理','以機況來說公道','可以接受這個價','跟行情差不多','價格很實在','CP值高','比預期划算','比想像中友善'],
+  ['商品狀況說明清楚','機況很好','使用痕跡都有講','會說明哪裡有瑕疵'],
   ['保固說明清楚','保固怎麼用有教','售後也願意再問'],
   ['實機可以試拍','可以帶到店外試拍','功能都有當場測試'],
   ['配件內容說明清楚','盒裝內容列得清楚'],

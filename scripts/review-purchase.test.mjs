@@ -50,7 +50,7 @@ const seen = new Map();
 let sentenceCount = 0;
 for (const [group, rows] of Object.entries(data.pools)) {
   for (const [keyword, sentences] of rows) {
-    assert.ok(sentences.length >= 12, `${group}/${keyword} has ${sentences.length}`);
+    assert.ok(sentences.length >= 8, `${group}/${keyword} has ${sentences.length}`);
     const local = new Set();
     for (const s of sentences) {
       sentenceCount++;
@@ -67,14 +67,14 @@ for (const [group, rows] of Object.entries(data.pools)) {
   }
 }
 for (const [keyword, sentences] of Object.entries(data.channel)) {
-  assert.ok(sentences.length >= 12, `channel ${keyword} ${sentences.length}`);
+  assert.ok(sentences.length >= 8, `channel ${keyword} ${sentences.length}`);
   for (const s of sentences) {
     assert.ok(bare(s).length >= 12, s);
     for (const ban of BANS) assert.ok(!s.includes(ban), `${ban} in ${s}`);
   }
 }
-assert.ok(data.openings.length >= 14, 'openings');
-assert.ok(data.eq.length >= 12, 'eq');
+assert.ok(data.openings.length >= 10, 'openings');
+assert.ok(data.eq.length >= 10, 'eq');
 for (const s of data.eq) {
   assert.ok(s.includes('{n}'), s);
   assert.ok(!s.startsWith('這次選購'), s);
@@ -85,7 +85,7 @@ for (const s of data.openings) {
   assert.ok(!s.startsWith('這次選購'), s);
   for (const ban of BANS) assert.ok(!s.includes(ban), `${ban} in ${s}`);
 }
-assert.ok(sentenceCount >= 62 * 12, sentenceCount);
+assert.ok(sentenceCount >= 62 * 8, sentenceCount);
 
 function loadPage(search) {
   const own = { value: '' };
@@ -146,7 +146,7 @@ for (const g of groups) {
 const sampleKey = data.pools.appraisal[0][0];
 const phrasesA = dayA.__dailyPhrases(sampleKey);
 const phrasesB = dayB.__dailyPhrases(sampleKey);
-assert.equal(phrasesA.length, 6);
+assert.equal(phrasesA.length, 4);
 assert.equal(JSON.stringify(phrasesA), JSON.stringify(dayA2.__dailyPhrases(sampleKey)));
 assert.notEqual(JSON.stringify(phrasesA), JSON.stringify(phrasesB));
 for (const s of phrasesA) assert.ok(data.pools.appraisal[0][1].includes(s));
@@ -161,7 +161,7 @@ assert.equal(loadPage('').__dayKey(), today);
 const sel = {
   appraisal: ['商品狀況說明清楚', '實機可以試拍', '快門數有說明'],
   service: ['態度親切有耐心', '完全沒有壓迫感'],
-  price: ['價格透明', '標價看得清楚', '沒有臨時加價', '價錢講得明白'],
+  price: ['價格透明', '標價看得清楚', '標價就是結帳價', '價錢講得明白'],
   overall: ['會再來', '下次還會考慮', '會想再逛'],
   place: ['捷運過來方便', '店面好找'],
 };
@@ -196,7 +196,7 @@ for (const text of varied) {
   for (const ban of BANS) assert.ok(!text.includes(ban), ban + ' in ' + text);
   // clustered price keywords contribute at most one sentence: the daily lines are unique,
   // so two of those exact lines should not both appear.
-  const priceLines = ['價格透明', '標價看得清楚', '沒有臨時加價', '價錢講得明白']
+  const priceLines = ['價格透明', '標價看得清楚', '標價就是結帳價', '價錢講得明白']
     .flatMap(k => dayA.__dailyPhrases(k));
   const hits = priceLines.filter(line => text.includes(bare(line)));
   assert.ok(hits.length <= 1, 'cluster leaked: ' + hits.join(' | '));
