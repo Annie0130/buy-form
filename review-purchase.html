@@ -278,7 +278,7 @@ Object.keys(REVIEW_DATA.channel||{}).forEach(k=>{
 });
 const OPENINGS=dailyTake(REVIEW_DATA.openings||[], 'open', DAILY_SENT);
 const CLOSINGS=dailyTake(REVIEW_DATA.closings||[], 'close', DAILY_SENT);
-const FILLERS=dailyTake(REVIEW_DATA.fillers||[], 'fill', 20);
+const FILLERS=dailyTake(REVIEW_DATA.fillers||[], 'fill', 32);
 const EQ_SENTENCES=dailyTake(REVIEW_DATA.eq||[], 'eq', DAILY_SENT).map(t=>function(n){
   // 英文型號跟中文黏在一起時補空格，例如「這台 Sony A7C 是」。
   return String(t).split('{n}').join(n)
@@ -290,7 +290,7 @@ const EQ_SENTENCES=dailyTake(REVIEW_DATA.eq||[], 'eq', DAILY_SENT).map(t=>functi
 const CLUSTERS=[
   ['價格透明','標價看得清楚','標價就是結帳價','價錢講得明白'],
   ['價格合理','以機況來說公道','可以接受這個價','跟行情差不多','價格很實在','CP值高','比預期划算','比想像中友善'],
-  ['商品狀況說明清楚','機況很好','使用痕跡都有講','會說明哪裡有瑕疵'],
+  ['商品狀況說明清楚','機況很好','機器介紹很仔細','操作示範很清楚'],
   ['保固說明清楚','保固怎麼用有教','售後也願意再問'],
   ['實機可以試拍','可以帶到店外試拍','功能都有當場測試'],
   ['配件內容說明清楚','盒裝內容列得清楚'],
@@ -449,7 +449,7 @@ function buildText(){
   chosen.forEach(k=>{
     const prevT=body.concat(tail).map(x=>x.t);
     const poolK=(PHRASE_MAP[k]||[]);
-    const okK=poolK.filter(s=>!prevT.some(x=>sameObject(x,s)));
+    const okK=poolK.filter(s=>!prevT.some(x=>sameObject(x,s)||topicClash(x,s)));
     const item={t:takeSentence(okK.length?okK:poolK),g:GROUP_OF[k],k};
     if(!item.t) return;
     kwFirst[k]=item.t;
@@ -457,7 +457,8 @@ function buildText(){
   });
 
   if(wantEq){
-    const eqOk=EQ_SENTENCES.filter(fn=>freshFeel(fn('相機')));
+    const prevE=body.concat(tail).map(x=>x.t);
+    const eqOk=EQ_SENTENCES.filter(fn=>freshFeel(fn('相機')) && !prevE.some(x=>sameObject(x,fn('相機'))));
     const eqFn=eqOk.length?pick(eqOk):(EQ_SENTENCES.length?pick(EQ_SENTENCES):null);
     const e={t:eqFn?eqFn(eqSel.join('、')):'',g:'eq'};
     if(e.t){
@@ -471,7 +472,8 @@ function buildText(){
   let items=body.concat(tail);
   let hasOpen=false;
   if(wantOpen||(items.length&&items[0]&&items[0].g==='eq')){
-    const opener=takeSentence(OPENINGS);
+    const openOk=OPENINGS.filter(s=>!items.some(x=>topicClash(x.t,s)));
+    const opener=takeSentence(openOk.length?openOk:OPENINGS);
     if(opener) hasOpen=true;
     if(opener) items.unshift({t:opener,g:'open'});
   }
@@ -513,7 +515,6 @@ function buildText(){
       }
     }
   }
-  fillExtras(total-(wantClose?1:0));
 
   if(!hasOpen && count()<total-(wantClose?1:0)){
     const opener=takeSentence(OPENINGS, true) || takeSentence(OPENINGS);
@@ -523,19 +524,18 @@ function buildText(){
   // 結尾句放最後，一篇最多一句
   function addClose(force){
     if(!CLOSINGS.length || items.some(x=>x.g==='close')) return;
-    const ok=CLOSINGS.filter(s=>!items.some(x=>closeClash(x.t,s)));
-    const c=takeSentence(ok, true) || (force?takeSentence(CLOSINGS, true):'');
+    const ok=CLOSINGS.filter(s=>!items.some(x=>closeClash(x.t,s)||topicClash(x.t,s)));
+    const c=takeSentence(ok, true) || (force?(takeSentence(CLOSINGS.filter(s=>!items.some(x=>topicClash(x.t,s))), true)||takeSentence(CLOSINGS, true)):'');
     if(c) items.push({t:c,g:'close'});
   }
   if(wantClose) addClose(false);
   if(count()<mn) addClose(true);
-  if(count()<mn) fillExtras(mn);
   // 還是不夠長時，補中性的補充句（一篇最多三句）
   let fillerN=0;
-  const fillerMax=isLong?3:2;
+  const fillerMax=isLong?4:3;
   while(count()<mn && fillerN<fillerMax && FILLERS.length){
     const prevF=items.filter(x=>x.g==='fill').map(x=>x.t);
-    const f=takeSentence(FILLERS.filter(s=>!items.some(x=>tooSimilar(x.t,s)||sameObject(x.t,s)||(isPlacey(x.t)&&isPlacey(s))) && !prevF.some(p=>bare(p).slice(0,2)===bare(s).slice(0,2)) && !prevF.some(p=>fillerSame(p,s))), true);
+    const f=takeSentence(FILLERS.filter(s=>!items.some(x=>tooSimilar(x.t,s)||sameObject(x.t,s)||fillerTopic(x.t,s)||topicClash(x.t,s)||(isPlacey(x.t)&&isPlacey(s))) && !prevF.some(p=>bare(p).slice(0,2)===bare(s).slice(0,2)) && !prevF.some(p=>fillerSame(p,s))), true);
     if(!f) break;
     fillerN++;
     const ci=items.findIndex(x=>x.g==='close');
@@ -544,6 +544,36 @@ function buildText(){
   if(count()<mn && !hasOpen){
     const opener=takeSentence(OPENINGS, true) || takeSentence(OPENINGS);
     if(opener){ items.unshift({t:opener,g:'open'}); hasOpen=true; }
+  }
+  // 跨關鍵字主題檢查：價格、看實機／來店裡看、推薦來店，一篇各最多一句
+  for(let pass=0; pass<3; pass++){
+    let removed=false;
+    for(let i=0;i<items.length;i++){
+      for(let j=i+1;j<items.length;j++){
+        if(!topicClash(items[i].t,items[j].t) && !sameObject(items[i].t,items[j].t)) continue;
+        const pri=x=>(x.g==='channel'?0:(x.g==='open'||x.g==='close'?2:1));
+        let drop=pri(items[j])>pri(items[i])?j:i;
+        if(items[i].g==='open'&&items[j].g==='close') drop=j;
+        if(items[drop].g==='eq') drop=(drop===i?j:i);
+        if(items[drop].g==='open'){ const o=(drop===i?j:i); if(items[o].g!=='channel') drop=o; }
+        items.splice(drop,1);
+        removed=true;
+        i=-1; break;
+      }
+    }
+    if(count()<mn) addClose(true);
+    // 補回長度
+    let guard=0;
+    while(count()<mn && guard++<12){
+      const before=count();
+      const prevF=items.filter(x=>x.g==='fill').map(x=>x.t);
+      const f=takeSentence(FILLERS.filter(s=>!items.some(x=>tooSimilar(x.t,s)||sameObject(x.t,s)||fillerTopic(x.t,s)||topicClash(x.t,s)||(isPlacey(x.t)&&isPlacey(s))) && !prevF.some(p=>bare(p).slice(0,2)===bare(s).slice(0,2)) && !prevF.some(p=>fillerSame(p,s))), true);
+      if(!f) break;
+      const ci=items.findIndex(x=>x.g==='close');
+      items.splice(ci<0?items.length:ci,0,{t:f,g:'fill'});
+      if(count()===before) break;
+    }
+    if(!removed) break;
   }
   if(count()>mx){
     const seenK=new Set();
@@ -617,9 +647,33 @@ function sameObject(a,b){
   return OBJECT_GROUPS.some(ws=>ws.some(w=>String(a).includes(w)) && ws.some(w=>String(b).includes(w)));
 }
 const PLACE_WORDS=['捷運','走路','走過來','走一小段','路上','找路','地址','導航','店面','位置','交通','大馬路','出站','附近','好找','路口'];
-const FILLER_GROUPS=[['機器','實機'],['店員'],['問題','問'],['環境','舒服'],['過程']];
+const FILLER_GROUPS=[['機器','實機'],['店員'],['問題','問'],['環境','舒服'],['過程'],['回家'],['記'],['確認']];
 function fillerSame(a,b){
   return FILLER_GROUPS.some(ws=>ws.some(w=>String(a).includes(w)) && ws.some(w=>String(b).includes(w)));
+}
+// 補充句不能重複已選句子的主題
+const FILLER_TOPICS=[
+  ['配件','附','電池','盒子','充電器','背帶'],
+  ['機況','保養','外觀','乾淨','質感','狀況'],
+  ['耐心','耐心地','有耐心'],
+  ['價格','價錢','錢','CP','預算','標價','划算','行情'],
+  ['催','壓力','壓迫','跟在旁邊'],
+  ['功能','操作','示範'],
+  ['說明','講解','解釋','解說','介紹'],
+  ['問題','問']
+];
+function fillerTopic(a,b){
+  return FILLER_TOPICS.some(ws=>ws.some(w=>String(a).includes(w)) && ws.some(w=>String(b).includes(w)));
+}
+// 跨關鍵字主題：同一主題一篇最多一句
+const CROSS_TOPICS=[
+  ['價格','價錢','錢','CP','預算','標價','行情','划算','親民','公道','便宜'],
+  ['實機','來店裡看','到店裡看','店裡看','來看過','來看實機','看過實機','現場看','實際來過','來過','來店裡','到店','來這一趟','這一趟'],
+  ['比我想像中'],
+  ['值得自己來看看','可以來林相看看','可以來逛逛','值得來','建議走一趟','來店裡看一次','來店裡看看','自己來店裡看看','可以來看看']
+];
+function topicClash(a,b){
+  return CROSS_TOPICS.some(ws=>ws.some(w=>String(a).includes(w)) && ws.some(w=>String(b).includes(w)));
 }
 function isPlacey(s){ return PLACE_WORDS.some(w=>String(s).includes(w)); }
 function tooSimilar(a,b){
