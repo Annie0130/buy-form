@@ -51,9 +51,6 @@ body{background:var(--gray-50);font-family:-apple-system,'PingFang TC','Noto San
 .go-btn:active{opacity:0.85;}
 .eq-sec{display:none;}
 .eq-sec.show{display:block;}
-.own-input{width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:14px;font-family:inherit;color:var(--black);background:var(--white);resize:none;}
-.own-input:focus{outline:none;border-color:var(--black);}
-.own-hint{font-size:11px;color:var(--gray-400);margin-top:6px;line-height:1.5;}
 .footer-note{text-align:center;font-size:12px;color:var(--gray-400);margin-top:10px;line-height:1.6;}
 .paste-overlay{position:fixed;inset:0;background:var(--black);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;opacity:0;pointer-events:none;transition:opacity 0.25s;}
 .paste-overlay.show{opacity:1;pointer-events:all;}
@@ -137,16 +134,9 @@ body{background:var(--gray-50);font-family:-apple-system,'PingFang TC','Noto San
   <div class="sec">
     <div class="sec-label">評論長度</div>
     <div class="row3">
-      <div class="row3-btn on" onclick="setMode(this,'len','short')">簡短</div>
-      <div class="row3-btn" onclick="setMode(this,'len','medium')">詳細</div>
+      <div class="row3-btn on" onclick="setMode(this,'len','medium')">詳細</div>
       <div class="row3-btn" onclick="setMode(this,'len','long')">長篇</div>
     </div>
-  </div>
-
-  <div class="sec">
-    <div class="sec-label">用一句話說說你的經驗（選填，很加分）</div>
-    <textarea class="own-input" id="own-text" rows="2" maxlength="120" placeholder="例如：本來只是來看看，結果當天就入手了" oninput="update()"></textarea>
-    <div class="own-hint">寫下你自己的一句話，評論會更真實，對我們幫助也最大 🙏</div>
   </div>
 
   <div class="divider"></div>
@@ -191,7 +181,7 @@ body{background:var(--gray-50);font-family:-apple-system,'PingFang TC','Noto San
 <script>
 const GOOGLE_URL='https://g.page/r/CfH-b2fN5waSEAE/review';
 
-let toneMode='casual',lenMode='short',channelVal='';
+let toneMode='casual',lenMode='medium',channelVal='';
 let rewriteIdx=0;
 
 function parseEq(){
@@ -314,8 +304,8 @@ const CLUSTER_OF={};
 CLUSTERS.forEach((c,i)=>c.forEach(k=>{CLUSTER_OF[k]=i;}));
 
 const SHOW_COUNT={appraisal:5,service:5,price:4,overall:4,place:3};
-const LEN_RANGE={short:[2,3],medium:[4,5],long:[6,8]};
-const EQ_PROB={short:0.3,medium:0.5,long:0.65};
+const LEN_RANGE={short:[2,3],medium:[2,3],long:[3,4]};
+const EQ_PROB={short:0.45,medium:0.5,long:0.55};
 
 function renderEqChips(){
   const box=document.getElementById('eq-chips');
@@ -367,23 +357,21 @@ function applyTone(sentences){
 
 function buildText(){
   useSeed((TEXT_SEED+rewriteIdx*7919)>>>0);
-  const own=(document.getElementById('own-text')?.value||'').trim();
   const kws=[];
   ['appraisal','service','price','place','overall'].forEach(g=>sel[g].forEach(k=>kws.push(k)));
   if(channelVal) kws.push(channelVal);
-  if(!kws.length&&!own&&!eqSel.length) return '';
+  if(!kws.length&&!eqSel.length) return '';
 
-  const [mn,mx]=LEN_RANGE[lenMode]||LEN_RANGE.short;
+  const range=LEN_RANGE[lenMode]||LEN_RANGE.medium;
+  const [mn,mx]=range;
   const total=mn+Math.floor(rnd()*(mx-mn+1));
-  const ownFirst=!!own&&rnd()<0.5;
-  const wantEq=eqSel.length>0&&rnd()<EQ_PROB[lenMode];
-  let wantOpen=!ownFirst&&rnd()<0.4;
-  if(!kws.length&&!own) wantOpen=true; // 只有器材句時，一定先有開頭，器材不能是第一句
+  const wantEq=eqSel.length>0&&rnd()<(EQ_PROB[lenMode]??EQ_PROB.medium);
+  let wantOpen=rnd()<0.28;
+  if(!kws.length) wantOpen=true; // 只有器材句時，一定先有開頭，器材不能是第一句
 
-  let slots=total-(own?1:0)-(wantEq?1:0)-(wantOpen?1:0);
+  let slots=total-(wantEq?1:0)-(wantOpen?1:0);
   if(kws.length&&slots<1){
     if(wantOpen){wantOpen=false;slots++;}
-    if(slots<1&&wantEq&&!own){/* 保留器材句，不再退讓 */}
     slots=Math.max(slots,1);
   }
 
@@ -425,10 +413,6 @@ function buildText(){
     (item.g==='overall'?tail:body).push(item);
   });
 
-  if(own){
-    const o={t:punct(own),g:'own'};
-    if(ownFirst) body.unshift(o); else body.push(o);
-  }
   if(wantEq){
     const eqFn=EQ_SENTENCES.length?pick(EQ_SENTENCES):null;
     const e={t:eqFn?eqFn(eqSel.join('、')):'',g:'eq'};
@@ -444,41 +428,6 @@ function buildText(){
     const opener=takeSentence(OPENINGS);
     if(opener) items.unshift({t:opener,g:'open'});
   }
-
-  // 連接詞與偶爾的併句只改節奏。同一句不要又接頭、又被併進上一句。
-  const LEADS=['另外，','再來，','除此之外，','還有，','說到這個，'];
-  const MIDS=['而且','另外，','加上'];
-  const usedJoins=new Set();
-  function takeJoin(list){
-    const left=list.filter(x=>!usedJoins.has(x));
-    const pool=left.length?left:list;
-    const hit=pick(pool);
-    usedJoins.add(hit);
-    return hit;
-  }
-  const mergeable=g=>g==='appraisal'||g==='service'||g==='price'||g==='place'||g==='channel';
-  const merged=[];
-  let leadsUsed=0;
-  for(let i=0;i<items.length;i++){
-    const a=items[i], b=items[i+1];
-    const canMerge=b && mergeable(a.g) && mergeable(b.g) && a.g!==b.g
-      && bare(a.t).length<=48 && bare(b.t).length<=48 && rnd()<0.34;
-    if(canMerge){
-      merged.push({t:bare(a.t)+'，'+takeJoin(MIDS)+bare(b.t)+'。', g:'mix'});
-      i++;
-      continue;
-    }
-    let next=a;
-    if(i>0 && a.g!=='own' && a.g!=='open' && leadsUsed<2 && rnd()<0.45){
-      const core=bare(a.t);
-      if(core && !/^(另外|再來|除此之外|還有|說到|同時|而且)/.test(core)){
-        leadsUsed++;
-        next={t:takeJoin(LEADS)+core+'。', g:a.g};
-      }
-    }
-    merged.push(next);
-  }
-  items=merged;
 
   let sents=applyTone(items.map(x=>punct(x.t)));
   let text=sents.join('');
@@ -560,7 +509,6 @@ window.__genForTest=function(o){
   if(o.len) lenMode=o.len;
   eqSel.splice(0,eqSel.length,...(o.eq||[]));
   Object.keys(sel).forEach(g=>{sel[g]=(o.sel&&o.sel[g])?o.sel[g].slice():[];});
-  const el=document.getElementById('own-text'); if(el) el.value=o.own||'';
   return buildText();
 };
 window.__pools=function(){

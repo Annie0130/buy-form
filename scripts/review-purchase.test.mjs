@@ -25,6 +25,7 @@ const BANS = [
   '半天',
   '很久',
   '好久',
+  '臨場',
   'Annie',
   '安妮',
   '貢丸',
@@ -54,7 +55,7 @@ for (const [group, rows] of Object.entries(data.pools)) {
     for (const s of sentences) {
       sentenceCount++;
       const b = bare(s);
-      assert.ok(b.length >= 18, `short (${b.length}) ${keyword}: ${s}`);
+      assert.ok(b.length >= 12, `short (${b.length}) ${keyword}: ${s}`);
       assert.ok(/[。！？]$/.test(s.trim()), `missing end punctuation: ${s}`);
       assert.ok(!local.has(b), `duplicate in ${keyword}: ${s}`);
       local.add(b);
@@ -68,7 +69,7 @@ for (const [group, rows] of Object.entries(data.pools)) {
 for (const [keyword, sentences] of Object.entries(data.channel)) {
   assert.ok(sentences.length >= 20, `channel ${keyword} ${sentences.length}`);
   for (const s of sentences) {
-    assert.ok(bare(s).length >= 18, s);
+    assert.ok(bare(s).length >= 12, s);
     for (const ban of BANS) assert.ok(!s.includes(ban), `${ban} in ${s}`);
   }
 }
@@ -80,7 +81,7 @@ for (const s of data.eq) {
   for (const ban of BANS) assert.ok(!s.includes(ban), `${ban} in ${s}`);
 }
 for (const s of data.openings) {
-  assert.ok(bare(s).length >= 18, s);
+  assert.ok(bare(s).length >= 12, s);
   assert.ok(!s.startsWith('這次選購'), s);
   for (const ban of BANS) assert.ok(!s.includes(ban), `${ban} in ${s}`);
 }
@@ -188,7 +189,8 @@ for (let seed = 1; seed <= 16; seed++) varied.add(gen(dayA, seed));
 assert.ok(varied.size >= 10, `same-day variety too low: ${varied.size}`);
 
 for (const text of varied) {
-  assert.ok(text.length > 40, text);
+  assert.ok(text.length > 20, text);
+  assert.ok((text.match(/[。！？]/g) || []).length <= 4, text);
   assert.ok(!text.startsWith('這次選購'), text);
   assert.ok(!/另外同時|另外另外|再來另外|除此之外而且/.test(text), text);
   for (const ban of BANS) assert.ok(!text.includes(ban), ban + ' in ' + text);
@@ -213,8 +215,20 @@ for (const text of withEq) {
 }
 
 assert.ok(html.includes("const GOOGLE_URL='https://g.page/r/CfH-b2fN5waSEAE/review'"));
+assert.ok(html.includes('navigator.clipboard.writeText'));
 assert.ok(html.includes('parseEq'));
 assert.ok(!html.includes('index.html'));
+assert.ok(!html.includes('簡短'));
+assert.ok(!html.includes('own-text'));
+assert.ok(!html.includes('id="own-text"'));
+assert.ok(html.includes('onclick="setMode(this,\'len\',\'medium\')">詳細</div>'));
+assert.ok(html.includes('lenMode=\'medium\''));
+const stillShort = dayA.__genForTest({
+  seed: 3,
+  len: 'short',
+  sel: { appraisal: ['商品狀況說明清楚'], service: ['態度親切有耐心'], price: [], overall: [], place: [] },
+});
+assert.ok(stillShort && !stillShort.startsWith('這次選購'), stillShort);
 
 const formal = dayA.__genForTest({
   seed: 7,
