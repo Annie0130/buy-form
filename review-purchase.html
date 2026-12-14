@@ -391,7 +391,15 @@ function buildText(){
 
   const body=[], tail=[];
   const usedStarts=new Set();
+  const usedFeel=new Set();
+  const FEEL=['開心','滿意','放心','安心','踏實'];
   let staffLead=0;
+  function note(s){
+    FEEL.forEach(f=>{ if(String(s).includes(f)) usedFeel.add(f); });
+  }
+  function freshFeel(s){
+    return !FEEL.some(f=>usedFeel.has(f) && String(s).includes(f));
+  }
   function takeSentence(cands){
     const list=(cands||[]).filter(Boolean);
     const filtered=list.filter(s=>{
@@ -399,14 +407,17 @@ function buildText(){
       const st=b.slice(0,2);
       if(usedStarts.has(st)) return false;
       if(st==='店員' && staffLead>=1) return false;
+      if(!freshFeel(s)) return false;
       return true;
     });
-    const pool=filtered.length?filtered:list;
-    if(!pool.length) return '';
-    const s=pick(pool);
+    const pool=filtered.length?filtered:list.filter(freshFeel);
+    const use=pool.length?pool:list;
+    if(!use.length) return '';
+    const s=pick(use);
     const b=bare(s);
     if(b) usedStarts.add(b.slice(0,2));
     if(b.startsWith('店員')) staffLead++;
+    note(s);
     return s;
   }
   chosen.forEach(k=>{
@@ -416,9 +427,11 @@ function buildText(){
   });
 
   if(wantEq){
-    const eqFn=EQ_SENTENCES.length?pick(EQ_SENTENCES):null;
+    const eqOk=EQ_SENTENCES.filter(fn=>freshFeel(fn('相機')));
+    const eqFn=eqOk.length?pick(eqOk):(EQ_SENTENCES.length?pick(EQ_SENTENCES):null);
     const e={t:eqFn?eqFn(eqSel.join('、')):'',g:'eq'};
     if(e.t){
+      note(e.t);
       // 器材句放在中後段，不放第一句
       const lo=body.length?1:0;
       const at=lo+Math.floor(rnd()*(body.length-lo+1));
