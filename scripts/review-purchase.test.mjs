@@ -190,7 +190,7 @@ assert.ok(varied.size >= 10, `same-day variety too low: ${varied.size}`);
 
 for (const text of varied) {
   assert.ok(text.length > 20, text);
-  assert.ok((text.match(/[。！？]/g) || []).length <= 4, text);
+  assert.ok((text.match(/[。！？]/g) || []).length <= 8, text);
   assert.ok(!text.startsWith('這次選購'), text);
   assert.ok(!/另外同時|另外另外|再來另外|除此之外而且/.test(text), text);
   for (const ban of BANS) assert.ok(!text.includes(ban), ban + ' in ' + text);
@@ -212,6 +212,65 @@ for (const text of withEq) {
   const first = text.split(/[。！？]/)[0];
   assert.ok(!first.includes('Sony A7C'), 'equipment sentence opened the review: ' + text);
   assert.ok(!text.startsWith('這次選購'), text);
+}
+
+// 長度：只選 1 個或 2 個關鍵字時，詳細 4–5 句、長篇 6–8 句且固定兩段
+{
+  const placeLines = data.pools.place.flatMap(([, ss]) => ss).map(bare);
+  const placeKeys = data.pools.place.map(([k]) => k);
+  const countPlace = text => placeLines.filter(l => text.includes(l)).length;
+  const closings = data.closings || [];
+  assert.ok(closings.length >= 12, 'closings pool');
+  const sentenceList = text => text.split(/\n\n/).join('').split(/(?<=[。！？])/).map(x => x.trim()).filter(Boolean);
+  const poolsAll = Object.keys(data.pools).flatMap(g => data.pools[g].map(([k]) => [g, k]));
+  let checked = 0;
+  for (const page of [dayA, dayB, dayC]) {
+    for (const len of ['medium', 'long']) {
+      for (const nPick of [1, 2]) {
+        for (let seed = 1; seed <= 120; seed++) {
+          const selOne = { appraisal: [], service: [], price: [], overall: [], place: [] };
+          for (let j = 0; j < nPick; j++) {
+            const [g, k] = poolsAll[(seed * 5 + j * 11) % poolsAll.length];
+            if (!selOne[g].includes(k)) selOne[g].push(k);
+          }
+          const eq = seed % 3 === 0 ? ['Sony A7C'] : [];
+          const channel = seed % 4 === 0 ? '門市親自選購' : '';
+          const text = page.__genForTest({ seed, len, tone: 'casual', channel, sel: selOne, eq });
+          const list = sentenceList(text);
+          const n = list.length;
+          if (len === 'medium') assert.ok(n >= 4 && n <= 5, '詳細 ' + nPick + ' chips -> ' + n + ': ' + text);
+          else {
+            assert.ok(n >= 6 && n <= 8, '長篇 ' + nPick + ' chips -> ' + n + ': ' + text);
+            assert.equal(text.split('\n\n').length, 2, '長篇應分成兩段: ' + text);
+          }
+          const norm = list.map(x => x.replace(/[！？]$/, '。'));
+          assert.equal(new Set(norm).size, norm.length, 'duplicate sentence: ' + text);
+          const closeHits = closings.filter(c => text.includes(c.replace(/。$/, ''))).length;
+          assert.ok(closeHits <= 1, 'closing more than once: ' + text);
+          assert.ok(!text.startsWith('這次選購'), text);
+          assert.ok(countPlace(text) <= 1, 'two place sentences: ' + text);
+          checked++;
+        }
+      }
+    }
+  }
+  assert.ok(checked >= 1400);
+  // 一篇評論最多一句位置／交通（place 類）的句子；另外多測「選了兩個 place 關鍵字」的情況
+  for (const page of [dayA, dayB, dayC]) {
+    for (const len of ['medium', 'long']) {
+      for (let seed = 1; seed <= 120; seed++) {
+        const a = placeKeys[(seed * 3) % placeKeys.length];
+        const b = placeKeys[(seed * 3 + 1 + (seed % 5)) % placeKeys.length];
+        const selP = { appraisal: seed % 2 ? ['實機可以試拍'] : [], service: [], price: [], overall: [], place: a === b ? [a] : [a, b] };
+        const text = page.__genForTest({ seed, len, tone: 'casual', channel: seed % 3 === 0 ? '門市親自選購' : '', sel: selP, eq: [] });
+        assert.ok(countPlace(text) <= 1, 'two place sentences: ' + text);
+        const n = sentenceList(text).length;
+        if (len === 'medium') assert.ok(n >= 4 && n <= 5, '詳細 place -> ' + n + ': ' + text);
+        else assert.ok(n >= 6 && n <= 8, '長篇 place -> ' + n + ': ' + text);
+      }
+    }
+  }
+
 }
 
 assert.ok(html.includes("const GOOGLE_URL='https://g.page/r/CfH-b2fN5waSEAE/review'"));

@@ -261,10 +261,11 @@ const DAILY_SENT=4;
 const REVIEW_DATA=globalThis.REVIEW_DATA||{pools:{},channel:{},openings:[],eq:[]};
 const POOLS=REVIEW_DATA.pools;
 
-const PHRASE_MAP={}, GROUP_OF={};
+const PHRASE_MAP={}, GROUP_OF={}, FULL_MAP={};
 Object.keys(POOLS).forEach(g=>{
   POOLS[g].forEach(([k,ss])=>{
     PHRASE_MAP[k]=dailyTake(ss, 'sent|'+k, DAILY_SENT);
+    FULL_MAP[k]=ss;
     GROUP_OF[k]=g;
   });
 });
@@ -272,9 +273,12 @@ const CHANNEL={};
 Object.keys(REVIEW_DATA.channel||{}).forEach(k=>{
   CHANNEL[k]=dailyTake(REVIEW_DATA.channel[k], 'ch|'+k, DAILY_SENT);
   PHRASE_MAP[k]=CHANNEL[k];
+  FULL_MAP[k]=REVIEW_DATA.channel[k];
   GROUP_OF[k]='channel';
 });
 const OPENINGS=dailyTake(REVIEW_DATA.openings||[], 'open', DAILY_SENT);
+const CLOSINGS=dailyTake(REVIEW_DATA.closings||[], 'close', DAILY_SENT);
+const FILLERS=dailyTake(REVIEW_DATA.fillers||[], 'fill', 20);
 const EQ_SENTENCES=dailyTake(REVIEW_DATA.eq||[], 'eq', DAILY_SENT).map(t=>function(n){
   // 英文型號跟中文黏在一起時補空格，例如「這台 Sony A7C 是」。
   return String(t).split('{n}').join(n)
@@ -306,8 +310,8 @@ const CLUSTER_OF={};
 CLUSTERS.forEach((c,i)=>c.forEach(k=>{CLUSTER_OF[k]=i;}));
 
 const SHOW_COUNT={appraisal:5,service:5,price:4,overall:4,place:3};
-const LEN_RANGE={short:[2,3],medium:[2,3],long:[3,4]};
-const EQ_PROB={short:0.45,medium:0.5,long:0.55};
+const LEN_RANGE={medium:[4,5],long:[6,8]};
+const EQ_PROB={medium:0.65,long:0.8};
 
 function renderEqChips(){
   const box=document.getElementById('eq-chips');
@@ -364,55 +368,76 @@ function buildText(){
   if(channelVal) kws.push(channelVal);
   if(!kws.length&&!eqSel.length) return '';
 
-  const range=LEN_RANGE[lenMode]||LEN_RANGE.medium;
+  const isLong=lenMode==='long';
+  const range=LEN_RANGE[isLong?'long':'medium'];
   const [mn,mx]=range;
-  const total=mn+Math.floor(rnd()*(mx-mn+1));
-  const wantEq=eqSel.length>0&&rnd()<(EQ_PROB[lenMode]??EQ_PROB.medium);
-  let wantOpen=rnd()<0.28;
+  let total=mn+Math.floor(rnd()*(mx-mn+1));
+  const wantEq=eqSel.length>0&&rnd()<(EQ_PROB[isLong?'long':'medium']);
+  // 長篇一定有開頭；詳細大部分時候有開頭
+  let wantOpen=isLong?true:rnd()<0.7;
   if(!kws.length) wantOpen=true; // 只有器材句時，一定先有開頭，器材不能是第一句
+  // 結尾句：只選了器材、沒有關鍵字時也用
+  let wantClose=rnd()<(isLong?0.85:0.7);
 
-  let slots=total-(wantEq?1:0)-(wantOpen?1:0);
-  if(kws.length&&slots<1){
-    if(wantOpen){wantOpen=false;slots++;}
-    slots=Math.max(slots,1);
+  const fixed=()=>(wantEq?1:0)+(wantOpen?1:0)+(wantClose?1:0);
+  // 需要的關鍵字句數不夠時，先拿掉結尾、再拿掉開頭，讓內容句至少有一句（有關鍵字時）
+  if(kws.length){
+    while(total-fixed()<1 && wantClose) wantClose=false;
+    while(total-fixed()<1 && wantOpen && kws.length) wantOpen=false;
   }
+  let slots=Math.max(total-fixed(), kws.length?1:0);
 
   // 依序挑關鍵字：同一組意思相近的只取一個；整體感受最多兩句
-  const chosen=[];const usedCl=new Set();let overallN=0;
+  const chosen=[];const usedCl=new Set();let overallN=0;let placeN=0;
   for(const k of shuffle(kws)){
     if(chosen.length>=slots)break;
     const cl=CLUSTER_OF[k];
     if(cl!=null&&usedCl.has(cl))continue;
     if(GROUP_OF[k]==='overall'&&overallN>=2)continue;
+    if(GROUP_OF[k]==='place'&&placeN>=1)continue;
     if(cl!=null)usedCl.add(cl);
     if(GROUP_OF[k]==='overall')overallN++;
+    if(GROUP_OF[k]==='place')placeN++;
     chosen.push(k);
   }
 
   const body=[], tail=[];
   const usedStarts=new Set();
   const usedFeel=new Set();
+  const usedTexts=new Set();
   const FEEL=['開心','滿意','放心','安心','踏實'];
   let staffLead=0;
   function note(s){
     FEEL.forEach(f=>{ if(String(s).includes(f)) usedFeel.add(f); });
+    usedTexts.add(bare(s));
   }
   function freshFeel(s){
     return !FEEL.some(f=>usedFeel.has(f) && String(s).includes(f));
   }
-  function takeSentence(cands){
-    const list=(cands||[]).filter(Boolean);
-    const filtered=list.filter(s=>{
+  // strict：補句子時不放寬條件，寧可少一句也不要重複開頭或重複感受
+  function takeSentence(cands, strict, opt){
+    opt=opt||{};
+    const list=(cands||[]).filter(Boolean).filter(s=>!usedTexts.has(bare(s)));
+    const ok=s=>{
       const b=bare(s);
       const st=b.slice(0,2);
       if(usedStarts.has(st)) return false;
       if(st==='店員' && staffLead>=1) return false;
-      if(!freshFeel(s)) return false;
+      if(!opt.relaxFeel && !freshFeel(s)) return false;
       return true;
-    });
-    const pool=filtered.length?filtered:list.filter(freshFeel);
-    const use=pool.length?pool:list;
+    };
+    const filtered=list.filter(ok);
+    let use;
+    if(strict) use=filtered;
+    else{
+      const pool=filtered.length?filtered:list.filter(freshFeel);
+      use=pool.length?pool:list;
+    }
     if(!use.length) return '';
+    if(opt.prefer){
+      const pref=use.filter(s=>opt.prefer.includes(s));
+      if(pref.length) use=pref;
+    }
     const s=pick(use);
     const b=bare(s);
     if(b) usedStarts.add(b.slice(0,2));
@@ -420,9 +445,14 @@ function buildText(){
     note(s);
     return s;
   }
+  const kwFirst={};
   chosen.forEach(k=>{
-    const item={t:takeSentence(PHRASE_MAP[k]),g:GROUP_OF[k]};
+    const prevT=body.concat(tail).map(x=>x.t);
+    const poolK=(PHRASE_MAP[k]||[]);
+    const okK=poolK.filter(s=>!prevT.some(x=>sameObject(x,s)));
+    const item={t:takeSentence(okK.length?okK:poolK),g:GROUP_OF[k],k};
     if(!item.t) return;
+    kwFirst[k]=item.t;
     (item.g==='overall'?tail:body).push(item);
   });
 
@@ -439,15 +469,111 @@ function buildText(){
     }
   }
   let items=body.concat(tail);
+  let hasOpen=false;
   if(wantOpen||(items.length&&items[0]&&items[0].g==='eq')){
     const opener=takeSentence(OPENINGS);
+    if(opener) hasOpen=true;
     if(opener) items.unshift({t:opener,g:'open'});
   }
 
+  // 句子不夠長時，從已選的關鍵字補句子：不同句、開頭不同、意思不重複
+  // 依序放寬：先只用當天的句子 → 再用該關鍵字的完整句子庫 → 最後才放寬感受詞重複
+  const count=()=>items.length;
+  const used={};
+  function addExtra(k, s){
+    const item={t:s,g:GROUP_OF[k],k};
+    const mine=items.map((x,i)=>x.k===k?i:-1).filter(i=>i>=0);
+    if(item.g==='overall' || !mine.length){
+      const ci=items.findIndex(x=>x.g==='close');
+      items.splice(ci<0?items.length:ci,0,item);
+    }else{
+      items.splice(mine[mine.length-1]+1,0,item);
+    }
+  }
+  function fillExtras(target){
+    if(!chosen.length) return;
+    const stages=[{full:false,relaxFeel:false},{full:true,relaxFeel:false},{full:true,relaxFeel:true}];
+    for(const st of stages){
+      let guard=0;
+      while(count()<target && guard++<30){
+        const order=shuffle(chosen.filter(k=>(used[k]||0)<1 && kwFirst[k] && (GROUP_OF[k]==='appraisal'||GROUP_OF[k]==='service')));
+        let added=false;
+        for(const k of order){
+          const mine=items.filter(x=>x.k===k).map(x=>x.t);
+          const src=st.full?(FULL_MAP[k]||PHRASE_MAP[k]||[]):(PHRASE_MAP[k]||[]);
+          const cands=src.filter(s=>!mine.some(m=>tooSimilar(m,s)||sameObject(m,s)) && !items.some(x=>tooSimilar(x.t,s)||sameObject(x.t,s)));
+          const t=takeSentence(cands, true, {relaxFeel:st.relaxFeel, prefer:PHRASE_MAP[k]||[]});
+          if(!t) continue;
+          used[k]=(used[k]||0)+1;
+          addExtra(k,t);
+          added=true;
+          break;
+        }
+        if(!added) break;
+      }
+    }
+  }
+  fillExtras(total-(wantClose?1:0));
+
+  if(!hasOpen && count()<total-(wantClose?1:0)){
+    const opener=takeSentence(OPENINGS, true) || takeSentence(OPENINGS);
+    if(opener){ items.unshift({t:opener,g:'open'}); hasOpen=true; }
+  }
+
+  // 結尾句放最後，一篇最多一句
+  function addClose(force){
+    if(!CLOSINGS.length || items.some(x=>x.g==='close')) return;
+    const ok=CLOSINGS.filter(s=>!items.some(x=>closeClash(x.t,s)));
+    const c=takeSentence(ok, true) || (force?takeSentence(CLOSINGS, true):'');
+    if(c) items.push({t:c,g:'close'});
+  }
+  if(wantClose) addClose(false);
+  if(count()<mn) addClose(true);
+  if(count()<mn) fillExtras(mn);
+  // 還是不夠長時，補中性的補充句（一篇最多三句）
+  let fillerN=0;
+  const fillerMax=isLong?3:2;
+  while(count()<mn && fillerN<fillerMax && FILLERS.length){
+    const prevF=items.filter(x=>x.g==='fill').map(x=>x.t);
+    const f=takeSentence(FILLERS.filter(s=>!items.some(x=>tooSimilar(x.t,s)||sameObject(x.t,s)||(isPlacey(x.t)&&isPlacey(s))) && !prevF.some(p=>bare(p).slice(0,2)===bare(s).slice(0,2)) && !prevF.some(p=>fillerSame(p,s))), true);
+    if(!f) break;
+    fillerN++;
+    const ci=items.findIndex(x=>x.g==='close');
+    items.splice(ci<0?items.length:ci,0,{t:f,g:'fill'});
+  }
+  if(count()<mn && !hasOpen){
+    const opener=takeSentence(OPENINGS, true) || takeSentence(OPENINGS);
+    if(opener){ items.unshift({t:opener,g:'open'}); hasOpen=true; }
+  }
+  if(count()>mx){
+    const seenK=new Set();
+    for(let i=0;i<items.length && count()>mx;){
+      const it=items[i];
+      if(it.k){
+        if(seenK.has(it.k)){ items.splice(i,1); continue; }
+        seenK.add(it.k);
+      }
+      i++;
+    }
+  }
+
+  {
+    let seenPlace=false;
+    for(let i=0;i<items.length;){
+      if(items[i].g==='place'){
+        if(seenPlace){ items.splice(i,1); continue; }
+        seenPlace=true;
+      }
+      i++;
+    }
+  }
   let sents=applyTone(items.map(x=>punct(x.t)));
   let text=sents.join('');
-  if(lenMode==='long'&&sents.length>=6&&rnd()<0.5){
-    const cut=Math.floor(sents.length/2);
+  if(isLong&&sents.length>=4){
+    // 長篇固定分成兩段
+    let cut=Math.round(sents.length/2);
+    if(items[items.length-1]&&items[items.length-1].g==='close'&&cut>sents.length-2) cut=sents.length-2;
+    cut=Math.max(1,Math.min(cut,sents.length-1));
     text=sents.slice(0,cut).join('')+'\n\n'+sents.slice(cut).join('');
   }
   text=text.trim();
@@ -456,6 +582,54 @@ function buildText(){
     text=(opener+text).trim();
   }
   return text;
+}
+
+// 兩句意思太接近就不放在同一篇（例如兩句都在講標價）
+const SIM_TOPICS=['標價','價格','價錢','預算','划算','親民','便宜','行情','CP值','實在','公道'];
+const SIM_CHANNEL=['社群','線上','訊息','門市','店裡挑'];
+function bigrams(s){
+  const b=bare(s).replace(/[，、。！？\s]/g,'');
+  const out=new Set();
+  for(let i=0;i<b.length-1;i++) out.add(b.slice(i,i+2));
+  return out;
+}
+const CLOSE_TOPICS=[['再來','回來','再回','再逛','逛逛','再進去','想到林相','想到這家','先想到'],['推薦','介紹給']];
+function closeClash(a,b){
+  return CLOSE_TOPICS.some(ws=>ws.some(w=>String(a).includes(w)) && ws.some(w=>String(b).includes(w)));
+}
+const OBJECT_GROUPS=[
+  ['催','跟在旁邊','壓力','壓迫','催我'],
+  ['捷運','走路','走過來','走一小段','路上','找路','地址','導航','店面','位置','交通','大馬路','出站','附近'],
+  ['價格','價錢','錢','CP','預算','標價','划算','行情'],
+  ['進門','結帳','整個過程','滿意','整體'],
+  ['門市','店裡選','到店','店裡挑'],
+  ['配件','電池','盒子','充電器'],
+  ['快門數'],
+  ['保固','售後','送修'],
+  ['試拍','拍了','拍幾張','對焦'],
+  ['鏡片','鏡頭'],
+  ['檢查','檢測','測試'],
+  ['建議','推薦'],
+  ['回答','答得'],
+  ['比較幾台','慢慢比'],['耐心','耐心地'],['成像','照燈','鏡片'],['再讓我決定','讓我自己決定'],['需要的時候','跟在旁邊','催'],['外觀','小地方'],['講解','解釋','說明','解說'],['氣氛','自在']
+];
+function sameObject(a,b){
+  return OBJECT_GROUPS.some(ws=>ws.some(w=>String(a).includes(w)) && ws.some(w=>String(b).includes(w)));
+}
+const PLACE_WORDS=['捷運','走路','走過來','走一小段','路上','找路','地址','導航','店面','位置','交通','大馬路','出站','附近','好找','路口'];
+const FILLER_GROUPS=[['機器','實機'],['店員'],['問題','問'],['環境','舒服'],['過程']];
+function fillerSame(a,b){
+  return FILLER_GROUPS.some(ws=>ws.some(w=>String(a).includes(w)) && ws.some(w=>String(b).includes(w)));
+}
+function isPlacey(s){ return PLACE_WORDS.some(w=>String(s).includes(w)); }
+function tooSimilar(a,b){
+  if(SIM_TOPICS.some(w=>String(a).includes(w)) && SIM_TOPICS.some(w=>String(b).includes(w))) return true;
+  if(SIM_CHANNEL.some(w=>String(a).includes(w)) && SIM_CHANNEL.some(w=>String(b).includes(w))) return true;
+  const A=bigrams(a), B=bigrams(b);
+  let inter=0;
+  A.forEach(x=>{ if(B.has(x)) inter++; });
+  const uni=A.size+B.size-inter;
+  return uni>0 && inter/uni>=0.22;
 }
 
 function toggleChip(el,group,val){
