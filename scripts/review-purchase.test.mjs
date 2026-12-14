@@ -255,6 +255,36 @@ for (const text of withEq) {
     }
   }
   assert.ok(checked >= 1400);
+  // 同一個關鍵字（含購買方式）一篇最多一句：不可以再出現同關鍵字補句
+  const kwPools = Object.values(data.pools).flat().concat(Object.entries(data.channel || {}))
+    .map(([k, ss]) => [k, ss.map(bare)]);
+  const kwOwners = text => {
+    const counts = {};
+    for (const sent of sentenceList(text)) {
+      const b = bare(sent).replace(/[！？]$/, '。');
+      for (const [k, ss] of kwPools) {
+        if (ss.some(l => l === b || l.replace(/。$/, '') === b.replace(/。$/, ''))) counts[k] = (counts[k] || 0) + 1;
+      }
+    }
+    return counts;
+  };
+  for (const page of [dayA, dayB, dayC]) {
+    for (const len of ['medium', 'long']) {
+      for (let seed = 1; seed <= 150; seed++) {
+        const selD = { appraisal: [], service: [], price: [], overall: [], place: [] };
+        for (let j = 0; j < 1 + (seed % 5); j++) {
+          const [g, k] = poolsAll[(seed * 7 + j * 5) % poolsAll.length];
+          if (!selD[g].includes(k)) selD[g].push(k);
+        }
+        const ch = ['', '門市親自選購', '先線上詢問再到店', '透過社群認識到店'][seed % 4];
+        const text = page.__genForTest({ seed, len, tone: 'casual', channel: ch, sel: selD, eq: seed % 2 ? ['Sony A7C'] : [] });
+        for (const [k, c] of Object.entries(kwOwners(text))) {
+          assert.ok(c <= 1, 'same keyword twice (' + k + '): ' + text);
+        }
+      }
+    }
+  }
+
   // 一篇評論最多一句位置／交通（place 類）的句子；另外多測「選了兩個 place 關鍵字」的情況
   for (const page of [dayA, dayB, dayC]) {
     for (const len of ['medium', 'long']) {
@@ -271,6 +301,39 @@ for (const text of withEq) {
     }
   }
 
+}
+
+// 跨關鍵字主題：價格、看實機／來店裡看，一篇各最多一句；開頭和結尾不能都推薦來店
+{
+  const sentenceList2 = text => text.split(/\n\n/).join('').split(/(?<=[。！？])/).map(x => x.trim()).filter(Boolean);
+  const PRICE = ['價格','價錢','錢','CP','預算','標價','行情','划算','親民','公道','便宜'];
+  const SEE = ['實機','來店裡看','到店裡看','店裡看','來看過','來看實機','看過實機','現場看'];
+  const REC = ['值得自己來看看','可以來林相看看','可以來逛逛','值得來','建議走一趟','來店裡看一次','來店裡看看','自己來店裡看看','可以來看看'];
+  const hits = (list, ws) => list.filter(x => ws.some(w => x.includes(w))).length;
+  const poolsAll2 = Object.keys(data.pools).flatMap(g => data.pools[g].map(([k]) => [g, k]));
+  let checked2 = 0;
+  for (const page of [dayA, dayB, dayC]) {
+    for (const len of ['medium', 'long']) {
+      for (let seed = 1; seed <= 150; seed++) {
+        const selT = { appraisal: [], service: [], price: [], overall: [], place: [] };
+        for (let j = 0; j < 1 + (seed % 6); j++) {
+          const [g, k] = poolsAll2[(seed * 3 + j * 7) % poolsAll2.length];
+          if (!selT[g].includes(k)) selT[g].push(k);
+        }
+        const ch = ['', '門市親自選購', '先線上詢問再到店', '透過社群認識到店'][seed % 4];
+        const text = page.__genForTest({ seed, len, tone: 'casual', channel: ch, sel: selT, eq: seed % 2 ? ['Sony A7C'] : [] });
+        const list = sentenceList2(text);
+        assert.ok(hits(list, PRICE) <= 1, 'two price sentences: ' + text);
+        assert.ok(hits(list, SEE) <= 1, 'two see-the-real-thing sentences: ' + text);
+        assert.ok(hits([list[0], list[list.length - 1]], REC) <= 1 || list.length < 2, 'opening and closing both recommend coming: ' + text);
+        const n = list.length;
+        if (len === 'medium') assert.ok(n >= 4 && n <= 5, '詳細 topic -> ' + n + ': ' + text);
+        else assert.ok(n >= 6 && n <= 8, '長篇 topic -> ' + n + ': ' + text);
+        checked2++;
+      }
+    }
+  }
+  assert.ok(checked2 >= 900);
 }
 
 assert.ok(html.includes("const GOOGLE_URL='https://g.page/r/CfH-b2fN5waSEAE/review'"));
