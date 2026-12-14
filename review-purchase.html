@@ -276,8 +276,10 @@ Object.keys(REVIEW_DATA.channel||{}).forEach(k=>{
 });
 const OPENINGS=dailyTake(REVIEW_DATA.openings||[], 'open', DAILY_SENT);
 const EQ_SENTENCES=dailyTake(REVIEW_DATA.eq||[], 'eq', DAILY_SENT).map(t=>function(n){
-  // 英文型號緊貼中文會黏在一起，補一個空格。
-  return String(t).split('{n}').join(n).replace(/([A-Za-z0-9])(?=[\u4e00-\u9fff])/g, '$1 ');
+  // 英文型號跟中文黏在一起時補空格，例如「這台 Sony A7C 是」。
+  return String(t).split('{n}').join(n)
+    .replace(/([A-Za-z0-9])(?=[\u4e00-\u9fff])/g, '$1 ')
+    .replace(/([\u4e00-\u9fff])(?=[A-Za-z0-9])/g, '$1 ');
 });
 
 // 意思太接近的關鍵字，同一篇只用其中一個，避免讀起來重複
