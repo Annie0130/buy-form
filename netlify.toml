@@ -1,3 +1,30 @@
 [build]
   publish = "."
   functions = "netlify/functions"
+
+# 只公開網頁本身。程式原始碼、Apps Script、測試檔不讓外面下載（金鑰本來就不在裡面，只是不必給人看）
+[[redirects]]
+  from = "/netlify/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/apps-script/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/scripts/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/package.json"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/netlify.toml"
+  to = "/404.html"
+  status = 404
+  force = true
