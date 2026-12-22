@@ -218,7 +218,7 @@ function eqLine(own){
 function tagLine(){
   if(!tagSel.length) return '';
   const tags=R.tagOrder<0.5?tagSel.slice():tagSel.slice().reverse();
-  const forms=[t=>t.join('、')+'。',t=>'補充：'+t.join('、')+'。',t=>t.join('，')+'。',t=>'👍 '+t.join(' / ')];
+  const forms=[t=>t.join('、')+'。',t=>t.join('，')+'。',t=>'👍 '+t.join(' / ')];
   return forms[Math.floor(R.tagForm*forms.length)](tags);
 }
 function buildText(){

@@ -64,6 +64,7 @@ for (let i = 0; i < 200; i++) {
   assert(out.includes(own), '評論要包含客人自己寫的話');
   assert.equal(out.split('Sony A7C').length - 1, 1, '器材只出現一次');
   assert(out.includes('標價清楚') && out.includes('可以試拍'), '選的標籤要加上去');
+  assert(!out.includes('補充'), '評論裡不要出現「補充」字樣');
   assert.equal(els['go-btn'].disabled, false);
 }
 
