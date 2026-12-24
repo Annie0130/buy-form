@@ -777,9 +777,11 @@ function addEquipment(){
         <label>新舊程度</label>
         <div class="cond-row" id="cond-${n}">
           <div class="cond-btn" onclick="setCond(this,${n})">全新</div>
-          <div class="cond-btn" onclick="setCond(this,${n})">近無使用痕跡</div>
-          <div class="cond-btn" onclick="setCond(this,${n})">些許使用痕跡</div>
-          <div class="cond-btn" onclick="setCond(this,${n})">使用痕跡多</div>
+          <div class="cond-btn" onclick="setCond(this,${n})">95%</div>
+          <div class="cond-btn" onclick="setCond(this,${n})">90%</div>
+          <div class="cond-btn" onclick="setCond(this,${n})">85%</div>
+          <div class="cond-btn" onclick="setCond(this,${n})">80%</div>
+          <div class="cond-btn" onclick="setCond(this,${n})">75%</div>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
@@ -2157,9 +2159,8 @@ function generateListingText(){
     const accData = getEqAccList(n);
     const accHave = accData.have.filter(a=>!a.includes('無此配件')).join('、')||'—';
 
-    // 新舊程度對應%
-    const condMap = {'全新':'100%新','近無使用痕跡':'90%新以上','些許使用痕跡':'80%新','使用痕跡多':'75%新'};
-    const condPct = condMap[cond]||cond;
+    // 新舊程度直接顯示選到的值
+    const condPct = cond;
 
     // 功能異常說明
     const abnormal = [];
@@ -2194,13 +2195,7 @@ function generateListingText(){
 【保固狀態】${warrantyStr}
 【配件說明】${accDesc}
 【BSMI商檢字號】
-NCC：（請自行查詢）
---------------------------------------
-【商品狀態分級說明】
-● 100%新 = 全新未拆封新品
-●  90%新以上 = 機況近全新、使用痕跡不明顯
-●   80%新 = 僅些許使用小痕跡，不影響心情
-●   75%新 = 外觀較重的使用痕跡，會特別標注位置`;
+NCC：（請自行查詢）`;
 
     cards += `<div style="background:#fff;border:1px solid #e4e4e0;border-radius:12px;padding:14px;margin-bottom:12px;position:relative">
       <div style="font-size:12px;font-weight:700;color:#1565c0;margin-bottom:8px">${name}</div>
