@@ -299,12 +299,12 @@ body{background:var(--gray-50);font-family:-apple-system,'PingFang TC','Noto San
         <label>Website<input type="text" id="hp-field" name="hp-field" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value=""></label>
       </div>
       <div class="row2">
-        <div class="field"><label>姓名 *</label><input type="text" id="name" placeholder="請輸入姓名"></div>
-        <div class="field"><label>身分證字號</label><input type="text" id="id-num" placeholder="A123456789"></div>
+        <div class="field"><label>姓名 *</label><input type="text" id="name" name="cust-a-nofill" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="field"><label>身分證字號</label><input type="text" id="id-num" name="cust-b-nofill" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
       </div>
       <div class="row2">
-        <div class="field"><label>聯絡電話 *</label><input type="tel" id="phone" placeholder="0912-345-678"></div>
-        <div class="field"><label>電子信箱 *</label><input type="email" id="email" placeholder="example@email.com"></div>
+        <div class="field"><label>聯絡電話 *</label><input type="text" inputmode="tel" id="phone" name="cust-c-nofill" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="field"><label>電子信箱 *</label><input type="text" inputmode="email" id="email" name="cust-d-nofill" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
       </div>
       <div class="field" style="margin-top:10px">
         <label>從哪裡得知我們？ *</label>
@@ -2234,6 +2234,22 @@ window.addEventListener('beforeunload', function(e){
 document.addEventListener('DOMContentLoaded', function(){
   addEquipment();
 });
+
+// 客戶資料欄：新開表單時保持空白，避免瀏覽器／iPad Safari 自動填入舊資料。
+// 只在初次載入與 bfcache 還原時清空，填寫過程中不會清掉使用者輸入。
+(function(){
+  var ids=['name','id-num','phone','email'];
+  function blankCustomerFields(){
+    ids.forEach(function(id){
+      var el=document.getElementById(id);
+      if(el) el.value='';
+    });
+  }
+  blankCustomerFields();
+  window.addEventListener('pageshow', function(e){
+    if(e.persisted) blankCustomerFields();
+  });
+})();
 </script>
 
 
